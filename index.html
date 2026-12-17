@@ -33,8 +33,10 @@ h1{font-size:18px;margin:0;letter-spacing:-.02em}h1 span{color:var(--ac)}
 .row b{font-size:18px}.row span{color:var(--mut);font-size:13px}
 .steps{display:flex;gap:6px}.steps s{flex:1;height:5px;border-radius:3px;background:var(--ln)}.steps s.ok{background:var(--ac)}.steps s.cur{background:#a6a8ff}
 .cam{position:relative;height:30vh;max-height:300px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#111;align-self:center}
+.cam #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam .g{opacity:.3}
 .cam video{width:100%;height:100%;object-fit:cover}
-.cam .g{position:absolute;left:20%;top:20%;width:60%;height:60%;border:2px solid #fff;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);box-shadow:0 0 0 999px #0005}
+.cam .g{position:absolute;left:20%;top:20%;width:60%;height:60%;border:2px solid #fff;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);}
 .cam .g u{border:1px solid #fff8}
 .cam .sw{position:absolute;left:20%;width:60%;height:3px;background:#5cf;box-shadow:0 0 14px #5cf;top:20%;opacity:0}
 .cam.sc .sw{animation:sw 1s ease-in-out}
@@ -111,13 +113,13 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
 <header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.0</small></h1></header>
-<div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc"><i></i>Kunci</label></div>
+<div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc" checked><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
 <div id="scanP" style="display:flex;flex-direction:column;gap:12px">
  <div class="steps" id="steps"></div>
  <div class="row"><b id="sT"></b><span id="sD"></span></div>
- <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
+ <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
  <div id="edit" hidden><div class="net" id="net"></div></div>
  
  <div class="nav"><button class="big" id="bMain">Buka kamera</button></div>
@@ -2268,7 +2270,7 @@ async function openCam(){try{
  if(!navigator.mediaDevices)throw{name:'Insecure'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
  catch(e){if(e.name!='OverconstrainedError'&&e.name!='NotReadableError')throw e;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
- $('vid').srcObject=stream;await $('vid').play();mir=false;document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps()
+ $('vid').srcObject=stream;await $('vid').play();mir=false;document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps();autoScan()
 }catch(e){stopCam();msg(({Insecure:'Browser memblokir kamera di alamat ini. Buka lewat http://localhost atau https.',NotAllowedError:'Izin kamera ditolak. Izinkan kamera di pengaturan situs, atau buka lewat http://localhost.',NotFoundError:'Kamera tidak ditemukan.',NotReadableError:'Kamera sedang dipakai aplikasi lain.'}[e.name]||'Kamera tidak bisa dibuka ('+e.name+').')+' Atau pakai tombol Foto.')}}
 let mir=false,gdT=0,gdA=[];
 const GD=document.createElement('div');GD.id='gd';GD.hidden=true;GD.innerHTML='<div id="gc"></div><div id="gt"></div><div id="gh"></div>';
@@ -2305,10 +2307,54 @@ function stopCam(){closePv();if(stream){stream.getTracks().forEach(t=>t.stop());
 $('bMain').onclick=()=>{if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
 $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{sample(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
+// ===== Deteksi stiker otomatis (miring / dekat / jauh) =====
+function detect(d,W){
+ const N=W*W,seen=new Uint8Array(N),st=new Int32Array(N),B=[];
+ const diff=(a,b)=>Math.abs(d[a*4]-d[b*4])+Math.abs(d[a*4+1]-d[b*4+1])+Math.abs(d[a*4+2]-d[b*4+2]);
+ const dark=p=>Math.max(d[p*4],d[p*4+1],d[p*4+2])<60;
+ for(let s=0;s<N;s++){if(seen[s]||dark(s))continue;let h=0,t=0,sx=0,sy=0,xx=0,yy=0,xy=0;st[t++]=s;seen[s]=1;
+  while(h<t){const p=st[h++],x=p%W,y=p/W|0;sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y;
+   for(const q of[x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W])if(q>=0&&q<N&&!seen[q]&&!dark(q)&&diff(p,q)<30&&diff(s,q)<110){seen[q]=1;st[t++]=q}}
+  if(t<N*.0006||t>N*.1)continue;
+  const x=sx/t,y=sy/t,a=xx/t-x*x,b=yy/t-y*y,c=xy/t-x*y,det=a*b-c*c;
+  // persegi/jajar genjang terisi: luas ≈ 12·√det
+  const fill=t/(12*Math.sqrt(Math.max(det,1))),r=Math.hypot(a-b,2*c)/(a+b);
+  if(fill>.75&&fill<1.2&&r<.65)B.push({x,y,n:t})}
+ let best=null;
+ for(const c of B){
+  const nb=B.filter(o=>o!=c&&o.n<c.n*2&&o.n>c.n/2).map(o=>({x:o.x-c.x,y:o.y-c.y})).filter(v=>Math.hypot(v.x,v.y)<Math.sqrt(c.n)*2.2);
+  const U=nb.filter(v=>v.x>Math.abs(v.y)),V=nb.filter(v=>v.y>Math.abs(v.x));
+  for(const u of U)for(const v of V){const lu=Math.hypot(u.x,u.y),lv=Math.hypot(v.x,v.y);
+   if(lu/lv>1.5||lv/lu>1.5||Math.abs(u.x*v.x+u.y*v.y)/(lu*lv)>.5)continue;
+   let n=0,err=0;const pts=[];
+   for(let i=0;i<9;i++){const a=i%3-1,b=(i/3|0)-1,px=c.x+a*u.x+b*v.x,py=c.y+a*u.y+b*v.y;
+    let m=null,md=lu*.35;for(const o of B){const e=Math.hypot(o.x-px,o.y-py);if(e<md&&o.n<c.n*2&&o.n>c.n/2){md=e;m=o}}
+    if(m){n++;err+=md/lu}pts.push(m?[m.x,m.y]:[px,py])}
+   const score=n-err/9;
+   if(n>=7&&pts.every(p=>p[0]>3&&p[1]>3&&p[0]<W-4&&p[1]<W-4)&&(!best||score>best.score))best={score,pts,u,v}}}
+ if(!best)return null;
+ best.cols=best.pts.map(([x,y])=>{const R=[],G=[],Bl=[];for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){const k=((y+j|0)*W+(x+i|0))*4;R.push(d[k]);G.push(d[k+1]);Bl.push(d[k+2])}
+  return[R,G,Bl].map(a=>a.sort((p,q)=>p-q)[24])});
+ return best}
+const DW=360;
+function frame(src,w,h){const c=document.createElement('canvas'),m=Math.min(w,h);c.width=c.height=DW;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,(w-m)/2,(h-m)/2,m,m,0,0,DW,DW);return x.getImageData(0,0,DW,DW).data}
+let atT=0,hits=0,lastC=null,coolT=0;
+const near=(a,b)=>{const p=lab(...a),q=lab(...b);return Math.hypot(.6*(p[0]-q[0]),p[1]-q[1],p[2]-q[2])};
+function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,160);
+ const v=$('vid'),o=$('ov').getContext('2d');o.clearRect(0,0,DW,DW);
+ if(step>5||!v.videoWidth)return;
+ const r=detect(frame(v,v.videoWidth,v.videoHeight),DW);
+ if(!r){hits=0;lastC=null;return}
+ const{u,v:w}=r;o.lineWidth=4;o.strokeStyle=hits>1?'#3f6':'#fff';
+ for(const[x,y]of r.pts){o.beginPath();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]])o.lineTo(x+(a*u.x+b*w.x)*.36,y+(a*u.y+b*w.y)*.36);o.closePath();o.stroke()}
+ // tolak sisi yang sudah pernah diambil (cek warna tengah)
+ if(Date.now()<coolT||ORDER.slice(0,step).some(f=>near(RAW[f*9+4],r.cols[4])<16)){hits=0;return}
+ hits=lastC&&r.cols.every((c,i)=>near(c,lastC[i])<14)?hits+1:0;lastC=r.cols;
+ if(hits>=4){hits=0;lastC=null;coolT=Date.now()+2200;hideGuide();sample(v,v.videoWidth,v.videoHeight)}}
 function sample(src,w,h){if(step>5||!w)return;const c=document.createElement('canvas'),m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;c.width=c.height=400;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,sx,sy,m,m,0,0,400,400);
- const f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
+ const r=detect(frame(src,w,h),DW),f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
  for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;const R=[],G=[],B=[];for(let k=0;k<d.length;k+=4){R.push(d[k]);G.push(d[k+1]);B.push(d[k+2])}const md=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
-  const id=f*9+cell(f,i);RAW[id]=[md(R),md(G),md(B)];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
+  const id=f*9+cell(f,i);RAW[id]=r?r.cols[i]:[md(R),md(G),md(B)];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
  got[f]=true;step++;msg('');setTimeout(()=>{drawSteps();if(step==6)finish()},900)}
 $('bBack').onclick=()=>{if(step>0&&step<=6){step--;const f=ORDER[step];got[f]=false;for(let i=0;i<9;i++)RAW[f*9+i]=null;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;paint();drawSteps();msg('')}};
 const lab=(r,g,b)=>{[r,g,b]=[r,g,b].map(v=>{v/=255;return v>.04045?Math.pow((v+.055)/1.055,2.4):v/12.92});const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,x=(r*.4124+g*.3576+b*.1805)/.95047,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.08883;return[116*f(y)-16,500*(f(x)-f(y)),200*(f(y)-f(z))]};
@@ -2363,8 +2409,7 @@ function reset(){want=null;try{setPlay(false)}catch(e){}stopCam();S=SOLVED.slice
 $('bAgain').onclick=reset;
 // ===== solve =====
 const LK=()=>$('lkc').checked;
-try{$('lkc').checked=localStorage.getItem('rbk-lock')=='1'}catch(e){}
-$('lkc').onchange=()=>{try{localStorage.setItem('rbk-lock',LK()?'1':'0')}catch(e){}if(!$('solveP').hidden&&!busy)preview()};
+$('lkc').onchange=()=>{if(!$('solveP').hidden&&!busy)preview()};
 const PN=['Cross','F2L 1','F2L 2','F2L 3','F2L 4','OLL 1','OLL 2','PLL 1','PLL 2','Cepat'];
 let MVS=[],start=[],ptr=0;
 const AR=document.createElement('div');AR.className='ar';AR.hidden=true;cube.appendChild(AR);
