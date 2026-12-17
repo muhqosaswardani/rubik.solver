@@ -1,5 +1,5 @@
 <!doctype html><!--
- Rubik Solver v2.0 (2026-12-17)
+ Rubik Solver v2.2 (2026-12-17)
  - Animasi panduan scan: 1x di tengah, lalu mini berulang di pojok kanan atas.
  - Tap animasi mini -> popup preview 3D hasil scan (tombol silang), sisi berikutnya berkedip.
  - Kecepatan animasi: 1× diperlambat (x0.6), default ½× dari 1× baru.
@@ -35,10 +35,6 @@ h1{font-size:18px;margin:0;letter-spacing:-.02em}h1 span{color:var(--ac)}
 .cam{position:relative;height:30vh;max-height:300px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#111;align-self:center}
 .cam #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cam .g{opacity:.3}
-#mc{position:absolute;right:18px;top:18px;width:66px;height:66px;perspective:400px;pointer-events:none;z-index:3}
-#mc>div{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .35s}
-#mc u{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px;padding:2px;background:#111;text-decoration:none;backface-visibility:hidden}
-#mc s{border-radius:3px;background:#555}
 .cam video{width:100%;height:100%;object-fit:cover}
 .cam .g{position:absolute;left:20%;top:20%;width:60%;height:60%;border:2px solid #fff;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);}
 .cam .g u{border:1px solid #fff8}
@@ -116,18 +112,18 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.1</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.2</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc" checked><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
 <div id="scanP" style="display:flex;flex-direction:column;gap:12px">
  <div class="steps" id="steps"></div>
  <div class="row"><b id="sT"></b><span id="sD"></span></div>
- <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><div id="mc" hidden><div><u style="transform:rotateX(90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(0deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateX(-90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(-90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(180deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u></div></div><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
+ <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
  <div id="edit" hidden><div class="net" id="net"></div></div>
  
  <div class="nav"><button class="big" id="bMain">Buka kamera</button></div>
- <div class="mini"><button id="bLive">Scan Live</button><button id="bFile">Foto</button><button id="bBack">Ulang sisi</button><button id="bDemo">Acak</button></div>
+ <div class="mini"><button id="bFile">Foto</button><button id="bBack">Ulang sisi</button><button id="bDemo">Acak</button></div>
  <input type="file" id="file" accept="image/*" capture="environment" hidden>
 </div>
 <div id="solveP" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -2307,8 +2303,8 @@ function closePv(){if(!document.body.classList.contains('pvon'))return;document.
 $('pvb').onclick=()=>{if(history.state&&history.state.pv)history.back();else closePv()};
 addEventListener('popstate',closePv);addEventListener('keydown',e=>{if(e.key=='Escape')$('pvb').click()});
 GD.querySelector('#gh').onclick=e=>{e.stopPropagation();openPv()};
-function stopCam(){live=false;$('mc').hidden=true;closePv();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
-$('bMain').onclick=()=>{if(live)return reset();if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
+function stopCam(){live=false;if(typeof MC!='undefined'){MC.hidden=true;DIR.hidden=true}closePv();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
+$('bMain').onclick=()=>{if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
 $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{sample(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 // ===== Deteksi stiker otomatis (miring / dekat / jauh) =====
@@ -2330,7 +2326,7 @@ function detect(d,W){
   const nb=B.filter(o=>o!=c&&o.n<c.n*2&&o.n>c.n/2).map(o=>({x:o.x-c.x,y:o.y-c.y})).filter(v=>Math.hypot(v.x,v.y)<Math.sqrt(c.n)*2.2);
   const U=nb.filter(v=>v.x>Math.abs(v.y)),V=nb.filter(v=>v.y>Math.abs(v.x));
   for(const u of U)for(const v of V){const lu=Math.hypot(u.x,u.y),lv=Math.hypot(v.x,v.y);
-   if(lu/lv>1.5||lv/lu>1.5||Math.abs(u.x*v.x+u.y*v.y)/(lu*lv)>.5)continue;
+   if(lu/lv>2||lv/lu>2||Math.abs(u.x*v.x+u.y*v.y)/(lu*lv)>.65)continue;
    let n=0,err=0;const pts=[];
    for(let i=0;i<9;i++){const a=i%3-1,b=(i/3|0)-1,px=c.x+a*u.x+b*v.x,py=c.y+a*u.y+b*v.y;
     let m=null,md=lu*.35;for(const o of B){const e=Math.hypot(o.x-px,o.y-py);if(e<md&&o.n<c.n*2&&o.n>c.n/2){md=e;m=o}}
@@ -2358,56 +2354,20 @@ let TG=null,CUR=null;
  const[x,y,a,b,c,d]=CUR,P=(i,j)=>[x+i*a+j*c,y+i*b+j*d];
  o.lineWidth=4;o.lineJoin='round';o.strokeStyle=hits>1?'#3f6':'#fff';o.beginPath();
  for(const k of[-1.5,-.5,.5,1.5]){o.moveTo(...P(k,-1.5));o.lineTo(...P(k,1.5));o.moveTo(...P(-1.5,k));o.lineTo(...P(1.5,k))}
- o.stroke();if(live&&TG.cols)TG.cols.forEach((q,n)=>{o.fillStyle=`rgb(${q.map(Math.round)})`;o.beginPath();o.arc(...P(n%3-1,(n/3|0)-1),9,0,7);o.fill();o.stroke()})})();
-function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,160);
+ o.stroke();if(live&&TG.c)for(let i=0;i<9;i++){o.beginPath();o.arc(...P(i%3-1,(i/3|0)-1),Math.hypot(a,b)*.27,0,7);o.fillStyle=`rgb(${TG.c[i].map(Math.round)})`;o.fill();o.stroke()}})();
+function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,live?50:160);
  const v=$('vid');
  if(step>5||!v.videoWidth)return;
  const r=detect(frame(v,v.videoWidth,v.videoHeight),DW);
  if(!r){hits=0;lastC=null;return}
  const P=r.pts,m=[0,1].map(k=>P.reduce((t,p)=>t+p[k],0)/9);
  TG={p:[...m,(P[5][0]-P[3][0])/2,(P[5][1]-P[3][1])/2,(P[7][0]-P[1][0])/2,(P[7][1]-P[1][1])/2],t:Date.now()};
- TG.cols=r.cols;if(live){hits=2;miniCube(r.cols,r.u);liveFrame(r.cols);return}
+ TG.c=r.cols;
+ if(live)return liveStep(r);
  // tolak sisi yang sudah pernah diambil (cek warna tengah)
  if(Date.now()<coolT||ORDER.slice(0,step).some(f=>near(RAW[f*9+4],r.cols[4])<16)){hits=0;return}
  hits=lastC&&r.cols.every((c,i)=>near(c,lastC[i])<14)?hits+1:0;lastC=r.cols;
  if(hits>=4){hits=0;lastC=null;coolT=Date.now()+2200;hideGuide();sample(v,v.videoWidth,v.videoHeight)}}
-// ===== Scan Live: urutan bebas =====
-const CF=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]],EF=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
-function valid(S){const part=(T,n)=>{const perm=[];let tw=0;for(const p of T){const c=p.map(i=>S[i]);let ok=false;
-   for(let j=0;j<T.length&&!ok;j++)for(let o=0;o<n;o++)if(T[j].every((i,k)=>c[(k+o)%n]==(i/9|0))){perm.push(j);tw+=o;ok=true;break}if(!ok)return null}
-  if(new Set(perm).size!=T.length||tw%n)return null;let par=0;perm.forEach((a,i)=>perm.slice(i+1).forEach(b=>{if(a>b)par^=1}));return{par}};
- const c=part(CF,3),e=c&&part(EF,2);return!!e&&c.par==e.par}
-const ROT=[0,1,2,3,4,5,6,7,8];const R4=[ROT,[6,3,0,7,4,1,8,5,2],[8,7,6,5,4,3,2,1,0],[2,5,8,1,4,7,0,3,6]];
-// faces[f]: 9 label warna sisi f (rotasi belum diketahui) -> semua susunan yang sah
-function arrange(faces){const out=new Map(),S=Array(54);
- for(let m=0;m<4096&&out.size<2;m++){for(let f=0;f<6;f++){const r=R4[m>>2*f&3];for(let i=0;i<9;i++)S[f*9+i]=faces[f][r[i]]}
-  if(valid(S))out.set(S.join(''),{S:S.slice(),m})}return[...out.values()]}
-let live=false,LF=[],buf=[];
-function liveInfo(){$('sT').textContent=`Scan Live ${LF.length}/6`;$('sD').textContent='Putar kubus bebas, tahan sebentar tiap sisi';
- $('steps').innerHTML=DEF.map((c,i)=>`<s style="background:${LF[i]?'rgb('+LF[i][4].map(Math.round)+')':''}"></s>`).join('');$('bMain').textContent='Batal'}
-// kubus 3D mini mengikuti sisi & kemiringan yang terlihat
-const HEX=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));let mcRoll=0;
-function miniCube(cols,u){const d=DEF.map(h=>near(cols[4],HEX(h))),f=d.indexOf(Math.min(...d)),box=$('mc').firstChild;
- [...box.children[f].children].forEach((e,i)=>e.style.background=`rgb(${cols[i].map(Math.round)})`);
- mcRoll=Math.atan2(u.y,u.x)*180/Math.PI;const[x,y]=[[-90,0],[0,-90],[0,0],[90,0],[0,90],[0,180]][f];
- box.style.transform=`rotateX(-18deg) rotateY(-24deg) rotateZ(${mcRoll}deg) rotateX(${x}deg) rotateY(${y}deg)`}
-function liveFrame(cols){
- if(LF.some(f=>near(f[4],cols[4])<16)){buf=[];return}
- if(buf.length&&!cols.every((c,i)=>near(c,buf[0][i])<16))buf=[];
- buf.push(cols);if(buf.length<3)return;
- LF.push(cols.map((_,i)=>[0,1,2].map(k=>buf.map(b=>b[i][k]).sort((a,b)=>a-b)[1])));buf=[];
- if(navigator.vibrate)navigator.vibrate(60);msg('Sisi tersimpan, putar ke sisi lain',1);liveInfo();if(LF.length==6)liveEnd()}
-function liveEnd(){
- const raw=LF.flat(),L=classifyColors(raw).S;
- // cocokkan warna tengah ke skema standar (putih atas, hijau depan)
- const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),face=hung(LF.map(f=>DEF.map(h=>near(f[4],hex(h)))));
- const faces=[];for(let k=0;k<6;k++)faces[face[k]]=L.slice(k*9,k*9+9).map(l=>face[l]);
- const res=arrange(faces);
- if(res.length!=1){const why=res.length?'Susunan sisi bisa lebih dari satu.':'Ada warna yang salah baca.';reset();msg(why+' Ulangi Scan Live di cahaya lebih rata, atau pakai scan biasa.');return}
- const{S:st,m}=res[0];for(let f=0;f<6;f++){const src=LF[face.indexOf(f)],r=R4[m>>2*f&3];for(let i=0;i<9;i++)RAW[f*9+i]=src[r[i]]}
- S=st;PAL=[0,1,2,3,4,5].map(f=>`rgb(${RAW[f*9+4].map(Math.round)})`);useRaw=false;step=6;got.fill(true);stopCam();paint();showEdit();drawSteps();
- $('sD').textContent='Pegang kubus: putih di atas, hijau di depan';msg('6 sisi terbaca. Cek warnanya, lalu tekan Selesaikan.',1)}
-$('bLive').onclick=async()=>{if(busy)return;reset();live=true;LF=[];buf=[];$('mc').hidden=false;document.querySelectorAll('#mc s').forEach(e=>e.style.background='');await openCam();if(stream){hideGuide();liveInfo()}else live=false};
 function sample(src,w,h){if(step>5||!w)return;const c=document.createElement('canvas'),m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;c.width=c.height=400;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,sx,sy,m,m,0,0,400,400);
  const r=detect(frame(src,w,h),DW),f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
  for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;const R=[],G=[],B=[];for(let k=0;k<d.length;k+=4){R.push(d[k]);G.push(d[k+1]);B.push(d[k+2])}const md=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
@@ -2418,7 +2378,7 @@ const lab=(r,g,b)=>{[r,g,b]=[r,g,b].map(v=>{v/=255;return v>.04045?Math.pow((v+.
 // ===== Klasifikasi warna adaptif =====
 // Lab berbobot (L dikecilkan -> tahan beda terang/gelap), koreksi cahaya per sisi,
 // assignment optimal (Hungarian) tepat 9 kotak/warna, palet dihitung ulang tiap iterasi.
-const APP_VERSION='2.1';console.info('Rubik Solver v'+APP_VERSION);
+const APP_VERSION='2.2';console.info('Rubik Solver v'+APP_VERSION);
 function hung(C){const n=C.length,m=C[0].length,INF=1e18,u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),w=Array(m+1).fill(0);
  for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mv=Array(m+1).fill(INF),us=Array(m+1).fill(false);
   do{us[j0]=true;const i0=p[j0];let d=INF,j1=0;for(let j=1;j<=m;j++)if(!us[j]){const c=C[i0-1][j-1]-u[i0]-v[j];if(c<mv[j]){mv[j]=c;w[j]=j0}if(mv[j]<d){d=mv[j];j1=j}}
@@ -2528,4 +2488,71 @@ $('bSpd').onclick=()=>{SP=SPS[(SPS.indexOf(SP)+1)%4];$('bSpd').textContent=SP==.
 $('bPlay').onclick=async()=>{if(playing){setPlay(false);return}if(ptr>=MVS.length)return;setPlay(true);while(playing&&ptr<MVS.length){await go(1);if(!playing)break;await new Promise(r=>setTimeout(r,600/(SP*SK)))}setPlay(false)};
 $('bNext').onclick=()=>{setPlay(false);go(1)};$('bPrev').onclick=()=>{setPlay(false);go(-1)};
 drawSteps();
+// ===== Scan video: putar bebas + kubus mini realtime =====
+let live=false,LF=[],lh=0,ll=null,ask=null;
+const NM=['putih','merah','hijau','kuning','oranye','biru'],TOP=[5,0,0,2,0,0];
+const rq=(a,k)=>{for(;k--;)a=[6,3,0,7,4,1,8,5,2].map(i=>a[i]);return a};
+const F2F=['rotateX(-90deg)','rotateY(-90deg)','','rotateX(90deg)','rotateY(90deg)','rotateY(180deg)'];
+const PLC3=['rotateX(90deg)','rotateY(90deg)','','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'];
+const MC=document.createElement('div');MC.id='mc';MC.hidden=true;
+MC.innerHTML='<div>'+PLC3.map(t=>`<b style="transform:${t} translateZ(33px)">${'<i></i>'.repeat(9)}</b>`).join('')+'</div>';
+$('cam').appendChild(MC);
+const css=document.createElement('style');css.textContent='#mc{position:absolute;top:10px;right:10px;width:66px;height:66px;perspective:400px;z-index:5;pointer-events:none}#mc div,#mc b{position:absolute;inset:0;transform-style:preserve-3d}#mc div{transition:transform .25s}#mc b{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px;padding:2px;background:#111;backface-visibility:hidden}#mc i{background:#555;border-radius:3px}';document.head.appendChild(css);
+const show=(f,deg)=>MC.firstChild.style.transform=`translateZ(-33px) rotateX(-20deg) rotateY(-24deg) rotateZ(${deg}deg) ${F2F[f]}`;
+const fill=(f,c)=>[...MC.firstChild.children[f].children].forEach((e,i)=>e.style.background=c?`rgb(${c[i].map(Math.round)})`:'#555');
+function liveText(t){const n=LF.filter(Boolean).length;$('sT').textContent=`Terbaca ${n}/6 sisi`;$('sD').textContent=t||'Putar kubus pelan-pelan ke segala arah';
+ $('steps').innerHTML=[0,1,2,3,4,5].map(f=>`<s class="${LF[f]?'ok':''}"></s>`).join('');$('bMain').textContent='Ulangi scan'}
+// orientasi 3D penuh dari bentuk kisi (miring, menoleh, berputar)
+const AX=[[[1,0,0],[0,0,1],[0,-1,0]],[[0,0,-1],[0,1,0],[1,0,0]],[[1,0,0],[0,1,0],[0,0,1]],[[1,0,0],[0,0,-1],[0,1,0]],[[0,0,1],[0,1,0],[-1,0,0]],[[-1,0,0],[0,1,0],[0,0,-1]]];
+let PR=null,acc=[0,0,0];
+function track(f,k,r){const P=r.pts,d=(i,j)=>Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]),ux=(P[5][0]-P[3][0])/2,uy=(P[5][1]-P[3][1])/2,vx=(P[7][0]-P[1][0])/2,vy=(P[7][1]-P[1][1])/2;
+ const re=vx*vx+vy*vy-ux*ux-uy*uy,im=-2*(ux*vx+uy*vy),m=Math.hypot(re,im);
+ let uz=Math.sqrt(Math.max(0,(m+re)/2)),vz=Math.sqrt(Math.max(0,(m-re)/2))*(im<0?-1:1);
+ // sisi yang lebih dekat ke kamera tampak lebih besar
+ if(uz*(d(2,8)-d(0,6))+vz*(d(6,8)-d(0,2))<0){uz=-uz;vz=-vz}
+ const unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},u=unit([ux,uy,uz]);let v=[vx,vy,vz];const dp=u.reduce((t,x,i)=>t+x*v[i],0);v=unit(v.map((x,i)=>x-dp*u[i]));
+ const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],neg=a=>a.map(x=>-x),a=[u,v,neg(u),neg(v)][k],b=[v,neg(u),neg(v),u][k];
+ const R=[0,1,2].map(j=>[0,1,2].map(i=>a[i]*AX[f][0][j]+b[i]*AX[f][1][j]+n[i]*AX[f][2][j]));
+ MC.firstChild.style.transform=`translateZ(-33px) matrix3d(${R.map(c=>c+',0')},0,0,0,1)`;
+ // arah gerak: bandingkan dengan bingkai sebelumnya pada sisi yang sama
+ if(PR&&PR.f==f&&Date.now()-PR.t<600){const w=[0,0,0];for(let j=0;j<3;j++){const p=PR.R[j],q=R[j];w[0]+=(p[1]*q[2]-p[2]*q[1])/2;w[1]+=(p[2]*q[0]-p[0]*q[2])/2;w[2]+=(p[0]*q[1]-p[1]*q[0])/2}
+  acc=acc.map((x,i)=>x*.7+w[i]);const i=[0,1,2].sort((x,y)=>Math.abs(acc[y])-Math.abs(acc[x]))[0];
+  if(Math.abs(acc[i])>.25){DIR.textContent=[['↑ Diputar ke atas','↓ Diputar ke bawah'],['→ Diputar ke kanan','← Diputar ke kiri'],['↻ Searah jarum jam','↺ Berlawanan jarum jam']][i][acc[i]>0?0:1];DIR.hidden=false;clearTimeout(DIR.t);DIR.t=setTimeout(()=>DIR.hidden=true,900)}}
+ else acc=[0,0,0];
+ PR={f,R,t:Date.now()}}
+const DIR=document.createElement('div');DIR.hidden=true;DIR.style.cssText='position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000b;color:#fff;padding:6px 12px;border-radius:20px;font-weight:700;white-space:nowrap;z-index:5';$('cam').appendChild(DIR);
+async function startLive(){reset();await openCam();if(!stream)return;live=true;LF=[];ask=null;lh=0;ll=null;hideGuide();MC.hidden=false;for(let f=0;f<6;f++)fill(f);show(2,0);liveText()}
+function liveStep(r){
+ const c=r.cols,roll=Math.atan2(r.u.y,r.u.x)*180/Math.PI;
+ let f=-1,bd=1e9;LF.forEach((x,i)=>{if(x){const d=near(x[4],c[4]);if(d<22){const m=Math.min(...[0,1,2,3].map(j=>rq(x,j).reduce((t,v,n)=>t+near(v,c[n]),0)/9)),sc=d+m;if((d<12||m<14)&&sc<bd){bd=sc;f=i}}}});
+ const stable=ll&&c.every((v,i)=>near(v,ll[i])<14);lh=stable?lh+1:0;ll=c;
+ if(f<0){if(lh<2)return;const free=[0,1,2,3,4,5].filter(i=>!LF[i]);if(!free.length)return;
+  const p=lab(...c[4]),dist=i=>{const h=DEF[i].match(/\w\w/g).map(x=>parseInt(x,16)),q=lab(...h);return Math.hypot(.4*(p[0]-q[0]),p[1]-q[1],p[2]-q[2])};
+  f=free.sort((a,b)=>dist(a)-dist(b))[0];LF[f]=c;fill(f,c);track(f,0,r);navigator.vibrate&&navigator.vibrate(60);liveText();
+  if(LF.filter(Boolean).length==6)assemble();return}
+ let k=0,best=1e9;for(let j=0;j<4;j++){const d=rq(LF[f],j).reduce((t,v,i)=>t+near(v,c[i]),0);if(d<best){best=d;k=j}}
+ track(f,k,r);
+ if(ask&&f==ask.f&&lh>=3&&Math.abs(roll)<30){const m=ask.list.filter(s=>rq(ask.S[f],k).join()==s.faces[f].join());if(m.length==1)done(m[0]);else if(m.length){ask.list=m;nextAsk()}}}
+// sah bila semua potongan ada, pelintiran & urutannya mungkin
+function valid(S){const info=(cols,g)=>{g=g.slice();if(g.length==3){const[a,b,c]=g.map(i=>ST[i].n);if(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])<0)[g[1],g[2]]=[g[2],g[1]]}
+  const rank=v=>v%3==0?0:v%3==2?1:2,m=g.map(i=>rank(i/9|0)),s=m.indexOf(Math.min(...m));g=[...g.slice(s),...g.slice(0,s)];
+  const v=g.map(i=>cols[i]),r=v.map(rank),o=r.indexOf(Math.min(...r));return{g,o,key:v.slice().sort().join('')}};
+ for(const n of[2,3]){const P=PIECES.filter(g=>g.length==n),home=P.map(g=>info(SOLVED,g).key),perm=[];let tw=0;
+  for(const g of P){const x=info(S,g),j=home.indexOf(x.key);if(j<0||perm.includes(j))return null;perm.push(j);tw+=x.o}
+  if(tw%n)return null;let inv=0;perm.forEach((a,i)=>perm.slice(i+1).forEach(b=>{if(a>b)inv++}));if(n==2)valid.p=inv%2;else if(inv%2!=valid.p)return null}
+ return true}
+function solveRot(faces){const out=new Map();for(let m=0;m<4096;m++){const k=[0,1,2,3,4,5].map(f=>m>>2*f&3),F=faces.map((a,f)=>rq(a,k[f])),s=F.flat();
+  if(!out.has(s.join(''))&&valid(s))out.set(s.join(''),{k,faces:F})}return[...out.values()]}
+function assemble(){
+ const p=LF.map(x=>lab(...x[4])),a=hung(p.map(q=>DEF.map(h=>{const t=lab(...h.match(/\w\w/g).map(x=>parseInt(x,16)));return Math.hypot(.4*(q[0]-t[0]),q[1]-t[1],q[2]-t[2])}))),F=[];
+ a.forEach((slot,i)=>F[slot]=LF[i]);LF=F;LF.forEach((x,f)=>fill(f,x));
+ const S=classifyColors(LF.flat()).S,faces=[0,1,2,3,4,5].map(f=>S.slice(f*9,f*9+9)),list=solveRot(faces);
+ if(!list.length){LF=[];for(let f=0;f<6;f++)fill(f);liveText('Ada warna yang salah baca. Cari cahaya lebih terang, lalu putar lagi.');return}
+ if(list.length==1)return done(list[0]);
+ ask={list,S:faces};nextAsk()}
+function nextAsk(){const f=[0,1,2,3,4,5].find(f=>new Set(ask.list.map(s=>s.faces[f].join())).size>1);ask.f=f;liveText(`Sekali lagi: hadapkan sisi ${NM[f]} tegak, dengan sisi ${NM[TOP[f]]} di atas`)}
+function done(s){LF.forEach((x,f)=>rq(x,s.k[f]).forEach((c,i)=>RAW[f*9+i]=c));ask=null;got.fill(true);step=6;drawSteps();finish()}
+const bm=$('bMain').onclick;$('bMain').onclick=()=>live?startLive():bm();
+const bv=document.createElement('button');bv.textContent='Scan video';bv.className='big';bv.onclick=startLive;$('bMain').parentNode.before(bv);
+const bb=$('bBack').onclick;$('bBack').onclick=()=>live?startLive():bb();
 </script></body></html>
