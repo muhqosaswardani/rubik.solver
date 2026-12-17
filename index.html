@@ -35,6 +35,10 @@ h1{font-size:18px;margin:0;letter-spacing:-.02em}h1 span{color:var(--ac)}
 .cam{position:relative;height:30vh;max-height:300px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#111;align-self:center}
 .cam #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cam .g{opacity:.3}
+#mc{position:absolute;right:18px;top:18px;width:66px;height:66px;perspective:400px;pointer-events:none;z-index:3}
+#mc>div{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .35s}
+#mc u{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px;padding:2px;background:#111;text-decoration:none;backface-visibility:hidden}
+#mc s{border-radius:3px;background:#555}
 .cam video{width:100%;height:100%;object-fit:cover}
 .cam .g{position:absolute;left:20%;top:20%;width:60%;height:60%;border:2px solid #fff;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);}
 .cam .g u{border:1px solid #fff8}
@@ -119,11 +123,11 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 <div id="scanP" style="display:flex;flex-direction:column;gap:12px">
  <div class="steps" id="steps"></div>
  <div class="row"><b id="sT"></b><span id="sD"></span></div>
- <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
+ <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><div id="mc" hidden><div><u style="transform:rotateX(90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(0deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateX(-90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(-90deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u><u style="transform:rotateY(180deg) translateZ(33px)"><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s><s></s></u></div></div><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
  <div id="edit" hidden><div class="net" id="net"></div></div>
  
  <div class="nav"><button class="big" id="bMain">Buka kamera</button></div>
- <div class="mini"><button id="bFile">Foto</button><button id="bBack">Ulang sisi</button><button id="bDemo">Acak</button></div>
+ <div class="mini"><button id="bLive">Scan Live</button><button id="bFile">Foto</button><button id="bBack">Ulang sisi</button><button id="bDemo">Acak</button></div>
  <input type="file" id="file" accept="image/*" capture="environment" hidden>
 </div>
 <div id="solveP" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -2303,24 +2307,25 @@ function closePv(){if(!document.body.classList.contains('pvon'))return;document.
 $('pvb').onclick=()=>{if(history.state&&history.state.pv)history.back();else closePv()};
 addEventListener('popstate',closePv);addEventListener('keydown',e=>{if(e.key=='Escape')$('pvb').click()});
 GD.querySelector('#gh').onclick=e=>{e.stopPropagation();openPv()};
-function stopCam(){closePv();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
-$('bMain').onclick=()=>{if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
+function stopCam(){live=false;$('mc').hidden=true;closePv();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
+$('bMain').onclick=()=>{if(live)return reset();if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
 $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{sample(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 // ===== Deteksi stiker otomatis (miring / dekat / jauh) =====
 function detect(d,W){
- const N=W*W,seen=new Uint8Array(N),st=new Int32Array(N),B=[];
+ const N=W*W,st=new Int32Array(N),B=[];
  const diff=(a,b)=>Math.abs(d[a*4]-d[b*4])+Math.abs(d[a*4+1]-d[b*4+1])+Math.abs(d[a*4+2]-d[b*4+2]);
- const dark=p=>Math.max(d[p*4],d[p*4+1],d[p*4+2])<60;
+ let best=null;
+ for(const[TH,DK]of[[30,60],[15,60],[22,95]]){const seen=new Uint8Array(N),dark=p=>Math.max(d[p*4],d[p*4+1],d[p*4+2])<DK;
  for(let s=0;s<N;s++){if(seen[s]||dark(s))continue;let h=0,t=0,sx=0,sy=0,xx=0,yy=0,xy=0;st[t++]=s;seen[s]=1;
   while(h<t){const p=st[h++],x=p%W,y=p/W|0;sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y;
-   for(const q of[x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W])if(q>=0&&q<N&&!seen[q]&&!dark(q)&&diff(p,q)<30&&diff(s,q)<110){seen[q]=1;st[t++]=q}}
+   for(const q of[x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W])if(q>=0&&q<N&&!seen[q]&&!dark(q)&&diff(p,q)<TH&&diff(s,q)<110){seen[q]=1;st[t++]=q}}
   if(t<N*.0006||t>N*.1)continue;
   const x=sx/t,y=sy/t,a=xx/t-x*x,b=yy/t-y*y,c=xy/t-x*y,det=a*b-c*c;
   // persegi/jajar genjang terisi: luas ≈ 12·√det
   const fill=t/(12*Math.sqrt(Math.max(det,1))),r=Math.hypot(a-b,2*c)/(a+b);
-  if(fill>.75&&fill<1.2&&r<.65)B.push({x,y,n:t})}
- let best=null;
+  if(fill>.75&&fill<1.2&&r<.65&&!B.some(o=>Math.hypot(o.x-x,o.y-y)<Math.sqrt(t)*.5))B.push({x,y,n:t})}
+
  for(const c of B){
   const nb=B.filter(o=>o!=c&&o.n<c.n*2&&o.n>c.n/2).map(o=>({x:o.x-c.x,y:o.y-c.y})).filter(v=>Math.hypot(v.x,v.y)<Math.sqrt(c.n)*2.2);
   const U=nb.filter(v=>v.x>Math.abs(v.y)),V=nb.filter(v=>v.y>Math.abs(v.x));
@@ -2332,9 +2337,13 @@ function detect(d,W){
     if(m){n++;err+=md/lu}pts.push(m?[m.x,m.y]:[px,py])}
    const score=n-err/9;
    if(n>=7&&pts.every(p=>p[0]>3&&p[1]>3&&p[0]<W-4&&p[1]<W-4)&&(!best||score>best.score))best={score,pts,u,v}}}
+ if(best&&best.score>8)break}
  if(!best)return null;
- best.cols=best.pts.map(([x,y])=>{const R=[],G=[],Bl=[];for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){const k=((y+j|0)*W+(x+i|0))*4;R.push(d[k]);G.push(d[k+1]);Bl.push(d[k+2])}
-  return[R,G,Bl].map(a=>a.sort((p,q)=>p-q)[24])});
+ const{u,v}=best;
+ best.cols=best.pts.map(([x,y])=>{const all=[],ok=[];for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const X=x+(i*u.x+j*v.x)*.06|0,Y=y+(i*u.y+j*v.y)*.06|0;if(X<0||Y<0||X>=W||Y>=W)continue;
+   const k=(Y*W+X)*4,p=[d[k],d[k+1],d[k+2]],hi=Math.max(...p),lo=Math.min(...p);if(hi<60)continue;all.push(p);if((hi-lo)/hi>.55)ok.push(p)}
+  // stiker berwarna: pakai piksel pekat saja; putih: pakai semua
+  const S=ok.length>all.length*.2?ok:all;return[0,1,2].map(c=>S.map(p=>p[c]).sort((a,b)=>a-b)[S.length>>1]||0)});
  return best}
 const DW=360;
 function frame(src,w,h){const c=document.createElement('canvas'),m=Math.min(w,h);c.width=c.height=DW;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,(w-m)/2,(h-m)/2,m,m,0,0,DW,DW);return x.getImageData(0,0,DW,DW).data}
@@ -2349,7 +2358,7 @@ let TG=null,CUR=null;
  const[x,y,a,b,c,d]=CUR,P=(i,j)=>[x+i*a+j*c,y+i*b+j*d];
  o.lineWidth=4;o.lineJoin='round';o.strokeStyle=hits>1?'#3f6':'#fff';o.beginPath();
  for(const k of[-1.5,-.5,.5,1.5]){o.moveTo(...P(k,-1.5));o.lineTo(...P(k,1.5));o.moveTo(...P(-1.5,k));o.lineTo(...P(1.5,k))}
- o.stroke()})();
+ o.stroke();if(live&&TG.cols)TG.cols.forEach((q,n)=>{o.fillStyle=`rgb(${q.map(Math.round)})`;o.beginPath();o.arc(...P(n%3-1,(n/3|0)-1),9,0,7);o.fill();o.stroke()})})();
 function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,160);
  const v=$('vid');
  if(step>5||!v.videoWidth)return;
@@ -2357,10 +2366,48 @@ function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,
  if(!r){hits=0;lastC=null;return}
  const P=r.pts,m=[0,1].map(k=>P.reduce((t,p)=>t+p[k],0)/9);
  TG={p:[...m,(P[5][0]-P[3][0])/2,(P[5][1]-P[3][1])/2,(P[7][0]-P[1][0])/2,(P[7][1]-P[1][1])/2],t:Date.now()};
+ TG.cols=r.cols;if(live){hits=2;miniCube(r.cols,r.u);liveFrame(r.cols);return}
  // tolak sisi yang sudah pernah diambil (cek warna tengah)
  if(Date.now()<coolT||ORDER.slice(0,step).some(f=>near(RAW[f*9+4],r.cols[4])<16)){hits=0;return}
  hits=lastC&&r.cols.every((c,i)=>near(c,lastC[i])<14)?hits+1:0;lastC=r.cols;
  if(hits>=4){hits=0;lastC=null;coolT=Date.now()+2200;hideGuide();sample(v,v.videoWidth,v.videoHeight)}}
+// ===== Scan Live: urutan bebas =====
+const CF=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]],EF=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
+function valid(S){const part=(T,n)=>{const perm=[];let tw=0;for(const p of T){const c=p.map(i=>S[i]);let ok=false;
+   for(let j=0;j<T.length&&!ok;j++)for(let o=0;o<n;o++)if(T[j].every((i,k)=>c[(k+o)%n]==(i/9|0))){perm.push(j);tw+=o;ok=true;break}if(!ok)return null}
+  if(new Set(perm).size!=T.length||tw%n)return null;let par=0;perm.forEach((a,i)=>perm.slice(i+1).forEach(b=>{if(a>b)par^=1}));return{par}};
+ const c=part(CF,3),e=c&&part(EF,2);return!!e&&c.par==e.par}
+const ROT=[0,1,2,3,4,5,6,7,8];const R4=[ROT,[6,3,0,7,4,1,8,5,2],[8,7,6,5,4,3,2,1,0],[2,5,8,1,4,7,0,3,6]];
+// faces[f]: 9 label warna sisi f (rotasi belum diketahui) -> semua susunan yang sah
+function arrange(faces){const out=new Map(),S=Array(54);
+ for(let m=0;m<4096&&out.size<2;m++){for(let f=0;f<6;f++){const r=R4[m>>2*f&3];for(let i=0;i<9;i++)S[f*9+i]=faces[f][r[i]]}
+  if(valid(S))out.set(S.join(''),{S:S.slice(),m})}return[...out.values()]}
+let live=false,LF=[],buf=[];
+function liveInfo(){$('sT').textContent=`Scan Live ${LF.length}/6`;$('sD').textContent='Putar kubus bebas, tahan sebentar tiap sisi';
+ $('steps').innerHTML=DEF.map((c,i)=>`<s style="background:${LF[i]?'rgb('+LF[i][4].map(Math.round)+')':''}"></s>`).join('');$('bMain').textContent='Batal'}
+// kubus 3D mini mengikuti sisi & kemiringan yang terlihat
+const HEX=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));let mcRoll=0;
+function miniCube(cols,u){const d=DEF.map(h=>near(cols[4],HEX(h))),f=d.indexOf(Math.min(...d)),box=$('mc').firstChild;
+ [...box.children[f].children].forEach((e,i)=>e.style.background=`rgb(${cols[i].map(Math.round)})`);
+ mcRoll=Math.atan2(u.y,u.x)*180/Math.PI;const[x,y]=[[-90,0],[0,-90],[0,0],[90,0],[0,90],[0,180]][f];
+ box.style.transform=`rotateX(-18deg) rotateY(-24deg) rotateZ(${mcRoll}deg) rotateX(${x}deg) rotateY(${y}deg)`}
+function liveFrame(cols){
+ if(LF.some(f=>near(f[4],cols[4])<16)){buf=[];return}
+ if(buf.length&&!cols.every((c,i)=>near(c,buf[0][i])<16))buf=[];
+ buf.push(cols);if(buf.length<3)return;
+ LF.push(cols.map((_,i)=>[0,1,2].map(k=>buf.map(b=>b[i][k]).sort((a,b)=>a-b)[1])));buf=[];
+ if(navigator.vibrate)navigator.vibrate(60);msg('Sisi tersimpan, putar ke sisi lain',1);liveInfo();if(LF.length==6)liveEnd()}
+function liveEnd(){
+ const raw=LF.flat(),L=classifyColors(raw).S;
+ // cocokkan warna tengah ke skema standar (putih atas, hijau depan)
+ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),face=hung(LF.map(f=>DEF.map(h=>near(f[4],hex(h)))));
+ const faces=[];for(let k=0;k<6;k++)faces[face[k]]=L.slice(k*9,k*9+9).map(l=>face[l]);
+ const res=arrange(faces);
+ if(res.length!=1){const why=res.length?'Susunan sisi bisa lebih dari satu.':'Ada warna yang salah baca.';reset();msg(why+' Ulangi Scan Live di cahaya lebih rata, atau pakai scan biasa.');return}
+ const{S:st,m}=res[0];for(let f=0;f<6;f++){const src=LF[face.indexOf(f)],r=R4[m>>2*f&3];for(let i=0;i<9;i++)RAW[f*9+i]=src[r[i]]}
+ S=st;PAL=[0,1,2,3,4,5].map(f=>`rgb(${RAW[f*9+4].map(Math.round)})`);useRaw=false;step=6;got.fill(true);stopCam();paint();showEdit();drawSteps();
+ $('sD').textContent='Pegang kubus: putih di atas, hijau di depan';msg('6 sisi terbaca. Cek warnanya, lalu tekan Selesaikan.',1)}
+$('bLive').onclick=async()=>{if(busy)return;reset();live=true;LF=[];buf=[];$('mc').hidden=false;document.querySelectorAll('#mc s').forEach(e=>e.style.background='');await openCam();if(stream){hideGuide();liveInfo()}else live=false};
 function sample(src,w,h){if(step>5||!w)return;const c=document.createElement('canvas'),m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;c.width=c.height=400;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,sx,sy,m,m,0,0,400,400);
  const r=detect(frame(src,w,h),DW),f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
  for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;const R=[],G=[],B=[];for(let k=0;k<d.length;k+=4){R.push(d[k]);G.push(d[k+1]);B.push(d[k+2])}const md=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
