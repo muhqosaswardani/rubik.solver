@@ -66,18 +66,24 @@ button{font:inherit;border:0;cursor:pointer}
 #lk input:checked+i{background:var(--ac);border-color:var(--ac)}
 #lk input:checked+i::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
 #lk:has(input:checked){color:var(--ink)}
-#x2{position:absolute;left:16px;top:64px;font-size:64px;font-weight:800;line-height:1;color:#e01b1b;text-shadow:0 0 4px #fff,0 0 4px #fff;pointer-events:none;z-index:1}
-#gd{position:absolute;inset:0;display:grid;place-items:center;background:#111c;z-index:3;perspective:600px;pointer-events:none;overflow:hidden}
-#stage #gd{background:#e6e9f0ee}
+#x2{position:absolute;left:0;right:0;margin:auto;width:max-content;top:64px;font-size:15px;font-weight:700;color:var(--ac);background:#fff;border-radius:12px;padding:3px 12px;box-shadow:0 2px 8px #0002;pointer-events:none;z-index:1}
+#gd{position:absolute;inset:0;background:#e9ecf5f2;z-index:3;pointer-events:none;overflow:hidden;container-type:size}
 #gd.mir{transform:scaleX(-1)}
-#gc{width:110px;height:110px;position:relative;transform-style:preserve-3d}
-#gc u{position:absolute;inset:0;background:var(--c);border:4px solid #111;border-radius:10px}
-#ga{position:absolute;font-size:130px;font-weight:900;line-height:1;color:#111;-webkit-text-stroke:5px #fff;paint-order:stroke fill}
+#gv{position:absolute;left:50%;top:45%;transform-style:preserve-3d;transform:perspective(900px) rotateX(-24deg) rotateY(-30deg)}
+#gc{position:absolute;width:40cqmin;height:40cqmin;margin:-20cqmin;transform-style:preserve-3d}
+#gc u{position:absolute;inset:0;border-radius:10px;background:#0c0e14;padding:5px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;backface-visibility:hidden}
+#gc u s{border-radius:7px;background:var(--c);box-shadow:inset 0 -4px 8px #0002,inset 0 4px 8px #fff3}
+#ga{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#gt{position:absolute;left:0;right:0;bottom:12px;margin:auto;width:max-content;max-width:92%;text-align:center;background:var(--ac);color:#fff;font-weight:700;font-size:16px;border-radius:14px;padding:9px 18px}
+#gd.mir #gt{transform:scaleX(-1)}
 .cam.mir video{transform:scaleX(-1)}
+body.camon #stage{display:none}
+body.camon #sheet{flex:1;min-height:0;margin-top:10px}
+body.camon .cam{height:auto;width:min(100%,calc(100dvh - 270px));max-height:none;flex:none}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.0</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc"><i></i>Kunci</label></div>
 <div id="sheet">
 <div id="scanP" style="display:flex;flex-direction:column;gap:12px">
@@ -191,24 +197,34 @@ async function openCam(){try{
  if(!navigator.mediaDevices)throw{name:'Insecure'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
  catch(e){if(e.name!='OverconstrainedError'&&e.name!='NotReadableError')throw e;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
- $('vid').srcObject=stream;await $('vid').play();mir=stream.getVideoTracks()[0].getSettings().facingMode!='environment';$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps()
+ $('vid').srcObject=stream;await $('vid').play();mir=stream.getVideoTracks()[0].getSettings().facingMode!='environment';document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps()
 }catch(e){stopCam();msg(({Insecure:'Browser memblokir kamera di alamat ini. Buka lewat http://localhost atau https.',NotAllowedError:'Izin kamera ditolak. Izinkan kamera di pengaturan situs, atau buka lewat http://localhost.',NotFoundError:'Kamera tidak ditemukan.',NotReadableError:'Kamera sedang dipakai aplikasi lain.'}[e.name]||'Kamera tidak bisa dibuka ('+e.name+').')+' Atau pakai tombol Foto.')}}
 let mir=false,gdT=0,gdA=[];
-const GD=document.createElement('div');GD.id='gd';GD.hidden=true;GD.innerHTML='<div id="gc"></div><div id="ga"></div>';
+const GD=document.createElement('div');GD.id='gd';GD.hidden=true;GD.innerHTML='<div id="gv"><div id="gc"></div></div><svg id="ga" viewBox="0 0 200 200"></svg><div id="gt"></div>';
 function hideGuide(){clearTimeout(gdT);gdA.forEach(a=>a.cancel());gdA=[];GD.hidden=true}
 function guide(){hideGuide();if(step<1||step>5||!$('edit').hidden)return;
  (stream?$('cam'):$('stage')).appendChild(GD);GD.className=mir?'mir':'';GD.hidden=false;
- const gc=GD.firstChild,ga=GD.lastChild;
- gc.innerHTML=['rotateX(90deg)','rotateY(90deg)','','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'].map((t,f)=>`<u style="--c:${RAW[f*9+4]?'rgb('+RAW[f*9+4].map(Math.round)+')':DEF[f]};transform:${t} translateZ(55px)"></u>`).join('');
- const T=(x,y)=>`translateZ(-55px) rotateX(${x}deg) rotateY(${y}deg)`;
+ const gc=GD.querySelector('#gc'),ga=GD.querySelector('#ga'),gt=GD.querySelector('#gt');
+ gc.innerHTML=['rotateX(90deg)','rotateY(90deg)','','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'].map((t,f)=>`<u style="--c:${RAW[f*9+4]?'rgb('+RAW[f*9+4].map(Math.round)+')':DEF[f]};transform:${t} translateZ(20cqmin)">${'<s></s>'.repeat(9)}</u>`).join('');
+  const T=(x,y)=>`rotateX(${x}deg) rotateY(${y}deg)`;
  const K=[0,[[0,0],[0,-90]],[[0,-90],[0,-180]],[[0,-180],[0,-270]],[[0,-270],[0,-360],[-90,-360]],[[-90,0],[0,0],[90,0]]][step];
- const A=step<4?['←']:step==4?['←','↓']:['↑','↑'],ms=1100*(K.length-1)+500;
- const fr=K.map((k,i)=>({transform:T(...k),offset:i/(K.length-1)*.8}));fr.push({transform:T(...K[K.length-1]),offset:1});
- gdA=[gc.animate(fr,{duration:ms,iterations:2,fill:'forwards',easing:'linear'})];
- ga.textContent=A[0];if(A.length>1)gdA.push(ga.animate([{opacity:1},{opacity:1}],{duration:ms}));
- const t0=performance.now(),tick=()=>{if(GD.hidden)return;const t=performance.now()-t0;if(t>=ms*2)return hideGuide();ga.textContent=A[Math.min(A.length-1,(t%ms)/ms/.8*A.length|0)];gdT=setTimeout(tick,60)};tick()}
+ // tiap bagian: [arah panah, teks]
+ const kiri=['L',mir?'Putar ke kanan':'Putar ke kiri'];
+ const A=step<4?[kiri]:step==4?[kiri,['D','Miringkan atas ke kamera']]:[['U','Kembali ke depan'],['U','Miringkan bawah ke kamera']];
+ const PATH={L:['M172 112Q100 180 28 112','M28 138V112H55'],D:['M168 30Q205 95 168 160','M168 133V160H195'],U:['M168 160Q205 95 168 30','M168 57V30H195']};
+ const SEG=1700,ms=SEG*A.length;
+ const fr=[];K.forEach((k,i)=>{if(i<A.length){const o=i/A.length,n=1/A.length;fr.push({transform:T(...k),offset:o},{transform:T(...k),offset:o+n*.2,easing:'cubic-bezier(.6,0,.3,1)'},{transform:T(...K[i+1]),offset:o+n*.75})}});
+ fr.push({transform:T(...K[K.length-1]),offset:1});
+ gdA=[gc.animate(fr,{duration:ms,iterations:Infinity})];
+ let cur=-1;const tick=()=>{if(GD.hidden)return;const i=(gdA[0].currentTime%ms)/SEG|0;
+  if(i!=cur){cur=i;const[d,t]=A[i],[a,h]=PATH[d];gt.textContent=t;
+   ga.innerHTML=[['#fff',18],['var(--ac)',10]].map(([c,w])=>`<path class="l" pathLength="100" d="${a}" stroke="${c}" stroke-width="${w}"/><path class="h" d="${h}" stroke="${c}" stroke-width="${w}"/>`).join('');
+   ga.querySelectorAll('.l').forEach(e=>{e.style.strokeDasharray='100 100';e.animate([{strokeDashoffset:100},{strokeDashoffset:100,offset:.15},{strokeDashoffset:0,offset:.7},{strokeDashoffset:0}],{duration:SEG,fill:'forwards'})});
+   ga.querySelectorAll('.h').forEach(e=>e.animate([{opacity:0},{opacity:0,offset:.6},{opacity:1,offset:.72},{opacity:1}],{duration:SEG,fill:'forwards'}))}
+  gdT=setTimeout(tick,50)};tick();
+ const me=gdA[0];setTimeout(()=>{if(gdA[0]===me)hideGuide()},ms*2)}
 $('cam').onclick=()=>guide();
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();main()}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
 $('bMain').onclick=()=>{if(step>=6)return solve();if(!stream)openCam();else{hideGuide();const v=$('vid');sample(v,v.videoWidth,v.videoHeight)}};
 $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{sample(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
@@ -240,7 +256,7 @@ $('pk').onclick=()=>$('pk').hidden=true;
 function chk(){const c=Array(6).fill(0);S.forEach(v=>c[v]++);const bad=c.some(v=>v!=9);$('bMain').disabled=bad;msg(bad?'Tiap warna harus 9 kotak ('+c.join('/')+'). Ketuk kotak yang salah.':'')}
 $('bDemo').onclick=async()=>{if(busy)return;busy=true;stopCam();S=SOLVED.slice();PAL=DEF.slice();useRaw=false;step=6;got.fill(true);paint();drawSteps();const all=Object.keys(DEST);let p='';
  for(let i=0;i<22;i++){let m;do{m=all[Math.random()*18|0]}while(m[0]==p);p=m[0];await turn(m,100)}busy=false;showEdit()};
-function reset(){try{setPlay(false)}catch(e){}stopCam();S=SOLVED.slice();PAL=DEF.slice();RAW.fill(null);got.fill(false);step=0;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;msg('');paint();$('hud').innerHTML='';clearMarks();$('scanP').hidden=false;$('solveP').hidden=true;$('lk').hidden=true;drawSteps()}
+function reset(){want=null;try{setPlay(false)}catch(e){}stopCam();S=SOLVED.slice();PAL=DEF.slice();RAW.fill(null);got.fill(false);step=0;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;msg('');paint();$('hud').innerHTML='';clearMarks();$('scanP').hidden=false;$('solveP').hidden=true;$('lk').hidden=true;drawSteps()}
 $('bAgain').onclick=reset;
 // ===== solve =====
 const LK=()=>$('lkc').checked;
@@ -271,10 +287,15 @@ function preview(){const n=MVS.length;const b=$('barI');b.max=n;b.value=ptr;b.st
    const P=d2?'<polygon points="4,22 46,50 4,78"/><polygon points="46,22 88,50 46,78"/>':'<polygon points="20,14 84,50 20,86"/>';
    e.innerHTML=`<svg viewBox="0 0 100 100"><g transform="rotate(${th} 50 50)" fill="#fff" stroke="#000" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${P}</g></svg>`;e.hidden=false})}
  $('hud').innerHTML=`<b>${m}</b>`;$('ph').textContent=PN[k];$('cnt').textContent=(ptr+1)+'/'+n;$('bNext').textContent='Next'}
-async function go(dir){if(busy)return;if(dir>0&&ptr>=MVS.length)return reset();if(dir<0&&ptr<=0)return;busy=true;clearMarks();const m=dir>0?MVS[ptr][0]:inv(MVS[ptr-1][0]);if(m[1]=='2'){await turn(m[0],380/SP);await new Promise(r=>setTimeout(r,90/SP));await turn(m[0],380/SP)}else await turn(m,380/SP);ptr+=dir;busy=false;if(want!=null)jump();else preview()}
+async function go(dir){if(busy)return;if(dir>0&&ptr>=MVS.length)return reset();if(dir<0&&ptr<=0)return;busy=true;clearMarks();const m=dir>0?MVS[ptr][0]:inv(MVS[ptr-1][0]);if(m[1]=='2'){await turn(m[0],380/SP);await new Promise(r=>setTimeout(r,90/SP));await turn(m[0],380/SP)}else await turn(m,380/SP);ptr+=dir;busy=false;if(want!=null)scrub();else preview()}
 let want=null;
-function jump(){ptr=want;want=null;S=start.slice();for(const[m]of MVS.slice(0,ptr)){if(m[1]=='2')S=ap(ap(S,m[0]),m[0]);else S=ap(S,m)}paint();preview()}
-$('barI').oninput=e=>{setPlay(false);want=+e.target.value;if(!busy){clearMarks();jump()}};
+async function scrub(){if(busy)return;busy=true;clearMarks();
+ while(want!=null&&ptr!=want){const d=want>ptr?1:-1,m=d>0?MVS[ptr][0]:inv(MVS[ptr-1][0]),ms=Math.max(30,Math.min(150,900/Math.abs(want-ptr)));
+  $('hud').innerHTML=`<b>${m}</b>`;
+  if(m[1]=='2'){await turn(m[0],ms/2);await turn(m[0],ms/2)}else await turn(m,ms);
+  if(want==null)break;ptr+=d;$('cnt').textContent=Math.min(ptr+1,MVS.length)+'/'+MVS.length;$('ph').textContent=PN[MVS[Math.min(ptr,MVS.length-1)][1]]}
+ busy=false;if(want!=null){want=null;preview()}}
+$('barI').oninput=e=>{setPlay(false);want=+e.target.value;e.target.style.setProperty('--p',want/MVS.length*100+'%');scrub()};
 let SP=1,playing=false;const SPS=[1,2,3,.5],IC={p:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',s:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.5" height="15" rx="1"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1"/></svg>'};
 function setPlay(v){playing=v;$('bPlay').innerHTML=v?IC.s:IC.p;$('bPlay').style.background=v?'var(--ac)':'';$('bPlay').style.color=v?'#fff':''}
 setPlay(false);
