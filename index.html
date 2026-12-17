@@ -116,7 +116,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.0</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.1</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc" checked><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
@@ -2419,7 +2419,6 @@ const lab=(r,g,b)=>{[r,g,b]=[r,g,b].map(v=>{v/=255;return v>.04045?Math.pow((v+.
 // Lab berbobot (L dikecilkan -> tahan beda terang/gelap), koreksi cahaya per sisi,
 // assignment optimal (Hungarian) tepat 9 kotak/warna, palet dihitung ulang tiap iterasi.
 const APP_VERSION='2.1';console.info('Rubik Solver v'+APP_VERSION);
-document.body.insertAdjacentHTML('beforeend','<small style="position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));font-size:11px;opacity:.55;pointer-events:none">v'+APP_VERSION+'</small>');
 function hung(C){const n=C.length,m=C[0].length,INF=1e18,u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),w=Array(m+1).fill(0);
  for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mv=Array(m+1).fill(INF),us=Array(m+1).fill(false);
   do{us[j0]=true;const i0=p[j0];let d=INF,j1=0;for(let j=1;j<=m;j++)if(!us[j]){const c=C[i0-1][j-1]-u[i0]-v[j];if(c<mv[j]){mv[j]=c;w[j]=j0}if(mv[j]<d){d=mv[j];j1=j}}
