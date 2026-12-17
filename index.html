@@ -2513,7 +2513,7 @@ function liveText(t){const n=LF.filter(Boolean).length;$('sT').textContent=`Terb
 // orientasi 3D penuh dari bentuk kisi (miring, menoleh, berputar)
 const AX=[[[1,0,0],[0,0,1],[0,-1,0]],[[0,0,-1],[0,1,0],[1,0,0]],[[1,0,0],[0,1,0],[0,0,1]],[[1,0,0],[0,0,-1],[0,1,0]],[[0,0,1],[0,1,0],[-1,0,0]],[[-1,0,0],[0,1,0],[0,0,-1]]];
 let PR=null,acc=[0,0,0];
-function track(f,k,r){const P=r.pts,d=(i,j)=>Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]),ux=(P[5][0]-P[3][0])/2,uy=(P[5][1]-P[3][1])/2,vx=(P[7][0]-P[1][0])/2,vy=(P[7][1]-P[1][1])/2;
+function lacakGerak(f,k,r){const P=r.pts,d=(i,j)=>Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]),ux=(P[5][0]-P[3][0])/2,uy=(P[5][1]-P[3][1])/2,vx=(P[7][0]-P[1][0])/2,vy=(P[7][1]-P[1][1])/2;
  const re=vx*vx+vy*vy-ux*ux-uy*uy,im=-2*(ux*vx+uy*vy),m=Math.hypot(re,im);
  let uz=Math.sqrt(Math.max(0,(m+re)/2)),vz=Math.sqrt(Math.max(0,(m-re)/2))*(im<0?-1:1);
  // sisi yang lebih dekat ke kamera tampak lebih besar
@@ -2536,10 +2536,10 @@ function liveStep(r){
  const stable=ll&&c.every((v,i)=>near(v,ll[i])<14);lh=stable?lh+1:0;ll=c;
  if(f<0){if(lh<2)return;const free=[0,1,2,3,4,5].filter(i=>!LF[i]);if(!free.length)return;
   const p=lab(...c[4]),dist=i=>{const h=DEF[i].match(/\w\w/g).map(x=>parseInt(x,16)),q=lab(...h);return Math.hypot(.4*(p[0]-q[0]),p[1]-q[1],p[2]-q[2])};
-  f=free.sort((a,b)=>dist(a)-dist(b))[0];LF[f]=c;fill(f,c);track(f,0,r);navigator.vibrate&&navigator.vibrate(60);liveText();
+  f=free.sort((a,b)=>dist(a)-dist(b))[0];LF[f]=c;fill(f,c);lacakGerak(f,0,r);navigator.vibrate&&navigator.vibrate(60);liveText();
   if(LF.filter(Boolean).length==6)assemble();return}
  let k=0,best=1e9;for(let j=0;j<4;j++){const d=rq(LF[f],j).reduce((t,v,i)=>t+near(v,c[i]),0);if(d<best){best=d;k=j}}
- track(f,k,r);
+ lacakGerak(f,k,r);
  if(ask&&f==ask.f&&lh>=3&&Math.abs(roll)<30){const m=ask.list.filter(s=>rq(ask.S[f],k).join()==s.faces[f].join());if(m.length==1)done(m[0]);else if(m.length){ask.list=m;nextAsk()}}}
 // sah bila semua potongan ada, pelintiran & urutannya mungkin
 function valid(S){const info=(cols,g)=>{g=g.slice();if(g.length==3){const[a,b,c]=g.map(i=>ST[i].n);if(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])<0)[g[1],g[2]]=[g[2],g[1]]}
