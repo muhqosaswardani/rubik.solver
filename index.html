@@ -1,4 +1,8 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Rubik Solver</title>
+<!doctype html><!--
+ Rubik Solver v1.8 (2026-12-17)
+ - Deteksi warna adaptif: sampling median, Lab berbobot, koreksi cahaya per sisi,
+   assignment optimal 9/warna (Hungarian), palet refine iteratif, penanda kotak ragu.
+--><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Rubik Solver</title>
 <style>
 :root{--bg:#e6e9f0;--ink:#171a24;--mut:#6b7285;--ac:#3a3df0;--ln:#d5d9e4}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%}
@@ -86,7 +90,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.7</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.8</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc"><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
@@ -2271,16 +2275,42 @@ $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{sample(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 function sample(src,w,h){if(step>5||!w)return;const c=document.createElement('canvas'),m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;c.width=c.height=400;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,sx,sy,m,m,0,0,400,400);
  const f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
- for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;let r=0,g=0,b=0,n=d.length/4;for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2]}
-  const id=f*9+cell(f,i);RAW[id]=[r/n,g/n,b/n];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
+ for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;const R=[],G=[],B=[];for(let k=0;k<d.length;k+=4){R.push(d[k]);G.push(d[k+1]);B.push(d[k+2])}const md=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
+  const id=f*9+cell(f,i);RAW[id]=[md(R),md(G),md(B)];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
  got[f]=true;step++;msg('');setTimeout(()=>{drawSteps();if(step==6)finish()},900)}
 $('bBack').onclick=()=>{if(step>0&&step<=6){step--;const f=ORDER[step];got[f]=false;for(let i=0;i<9;i++)RAW[f*9+i]=null;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;paint();drawSteps();msg('')}};
 const lab=(r,g,b)=>{[r,g,b]=[r,g,b].map(v=>{v/=255;return v>.04045?Math.pow((v+.055)/1.055,2.4):v/12.92});const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,x=(r*.4124+g*.3576+b*.1805)/.95047,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.08883;return[116*f(y)-16,500*(f(x)-f(y)),200*(f(y)-f(z))]};
-function finish(){const cl=RAW.map(c=>lab(...c)),cen=[0,1,2,3,4,5].map(f=>cl[f*9+4]),pr=[];
- for(let i=0;i<54;i++)if(i%9!=4)for(let c=0;c<6;c++)pr.push([Math.hypot(...cl[i].map((v,k)=>v-cen[c][k])),i,c]);
- pr.sort((a,b)=>a[0]-b[0]);S=Array(54).fill(-1);const cnt=Array(6).fill(1);for(let f=0;f<6;f++)S[f*9+4]=f;
- for(const[,i,c]of pr)if(S[i]<0&&cnt[c]<9){S[i]=c;cnt[c]++}
- PAL=[0,1,2,3,4,5].map(f=>`rgb(${RAW[f*9+4].map(Math.round)})`);useRaw=false;paint();EL.forEach((e,i)=>{e.firstChild.style.animation='none';void e.firstChild.offsetWidth;e.firstChild.style.animation=`pop .45s ${(i%9)*40}ms both`});showEdit();stopCam()}
+// ===== Klasifikasi warna adaptif =====
+// Lab berbobot (L dikecilkan -> tahan beda terang/gelap), koreksi cahaya per sisi,
+// assignment optimal (Hungarian) tepat 9 kotak/warna, palet dihitung ulang tiap iterasi.
+const APP_VERSION='1.8';console.info('Rubik Solver v'+APP_VERSION);
+function hung(C){const n=C.length,m=C[0].length,INF=1e18,u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),w=Array(m+1).fill(0);
+ for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mv=Array(m+1).fill(INF),us=Array(m+1).fill(false);
+  do{us[j0]=true;const i0=p[j0];let d=INF,j1=0;for(let j=1;j<=m;j++)if(!us[j]){const c=C[i0-1][j-1]-u[i0]-v[j];if(c<mv[j]){mv[j]=c;w[j]=j0}if(mv[j]<d){d=mv[j];j1=j}}
+   for(let j=0;j<=m;j++)if(us[j]){u[p[j]]+=d;v[j]-=d}else mv[j]-=d;j0=j1}while(p[j0]);
+  do{const j1=w[j0];p[j0]=p[j1];j0=j1}while(j0)}
+ const r=Array(n);for(let j=1;j<=m;j++)if(p[j])r[p[j]-1]=j-1;return r}
+function classifyColors(raw){
+ const WL=.6,dist=(p,q)=>Math.hypot(WL*(p[0]-q[0]),p[1]-q[1],p[2]-q[2]),L0=raw.map(c=>lab(...c)),off=Array.from({length:6},()=>[0,0,0]);
+ const nc=[];for(let i=0;i<54;i++)if(i%9!=4)nc.push(i);
+ let cl=L0.map(v=>v.slice()),cen=[0,1,2,3,4,5].map(f=>cl[f*9+4].slice()),S=Array(54).fill(-1);
+ for(let f=0;f<6;f++)S[f*9+4]=f;
+ for(let it=0;it<8;it++){
+  const C=nc.map(i=>{const r=[];for(let c=0;c<6;c++){const d=dist(cl[i],cen[c]);for(let k=0;k<8;k++)r.push(d)}return r}),a=hung(C);
+  nc.forEach((i,k)=>S[i]=a[k]>>3);
+  // palet baru = rata-rata 9 kotak tiap warna (sudah terkoreksi cahaya)
+  cen=[0,1,2,3,4,5].map(c=>{const m=[0,0,0];let n=0;for(let i=0;i<54;i++)if(S[i]==c){for(let k=0;k<3;k++)m[k]+=cl[i][k];n++}return m.map(v=>v/n)});
+  // koreksi cahaya per sisi = selisih rata-rata kotak sisi tsb terhadap palet (diredam & dibatasi)
+  const lim=[14,9,9];
+  for(let f=0;f<6;f++)for(let k=0;k<3;k++){let r=0;for(let j=0;j<9;j++){const i=f*9+j;r+=L0[i][k]-cen[S[i]][k]}
+   off[f][k]=Math.max(-lim[k],Math.min(lim[k],r/9*.8))}
+  cl=L0.map((v,i)=>v.map((x,k)=>x-off[i/9|0][k]));
+ }
+ // tandai kotak ragu: bukan warna terdekat, atau selisih ke warna kedua terlalu tipis
+ const amb=[];for(let i=0;i<54;i++)if(i%9!=4){const d=cen.map(c=>dist(cl[i],c)),o=d.map((x,c)=>c).sort((x,y)=>d[x]-d[y]);if(o[0]!=S[i]||d[o[1]]-d[o[0]]<7)amb.push(i)}
+ return{S,amb}}
+function finish(){const R=classifyColors(RAW);S=R.S;
+ PAL=[0,1,2,3,4,5].map(f=>`rgb(${RAW[f*9+4].map(Math.round)})`);useRaw=false;paint();EL.forEach((e,i)=>{e.firstChild.style.animation='none';void e.firstChild.offsetWidth;e.firstChild.style.animation=`pop .45s ${(i%9)*40}ms both`});showEdit();R.amb.forEach(i=>{if(NETCELL[i])NETCELL[i].style.outline='2px solid #fff'});if(R.amb.length)msg(R.amb.length+' kotak kurang yakin (diberi garis putih). Cek & ketuk jika salah.');stopCam()}
 const NETCELL=[];
 function flash(els,cls){els.forEach(e=>{e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)});setTimeout(()=>els.forEach(e=>e.classList.remove(cls)),2600)}
 function mark(id,v){const f=id/9|0,fs=[...Array(9).keys()].map(i=>f*9+i);EL.forEach(e=>{e.firstChild.style.animation=''});
@@ -2291,7 +2321,7 @@ function showEdit(){$('edit').hidden=false;const n=$('net');n.innerHTML='';
  for(let i=0;i<108;i++){const d=document.createElement('div');d.style.visibility='hidden';n.appendChild(d)}
  NETPOS.forEach(([f,c0,r0])=>{for(let i=0;i<9;i++){const d=n.children[(r0+(i/3|0))*12+c0+i%3],id=f*9+i;d.style.visibility='visible';d.style.background=PAL[S[id]];NETCELL[id]=d;d.onclick=()=>{const f=id/9|0;view(...FV[f]);mark(id);if(i!=4)pick(id,d)}}});chk()}
 function pick(id,d){const c=Array(6).fill(0);S.forEach(v=>c[v]++);const p=$('pkd');p.innerHTML='';
- for(let k=0;k<6;k++){const b=document.createElement('button');b.style.background=PAL[k];if(S[id]==k)b.className='cur';b.innerHTML='<em>'+c[k]+'</em>';b.onclick=e=>{e.stopPropagation();S[id]=k;d.style.background=PAL[k];paint();chk();$('pk').hidden=true};p.appendChild(b)}
+ for(let k=0;k<6;k++){const b=document.createElement('button');b.style.background=PAL[k];if(S[id]==k)b.className='cur';b.innerHTML='<em>'+c[k]+'</em>';b.onclick=e=>{e.stopPropagation();S[id]=k;d.style.background=PAL[k];d.style.outline='';paint();chk();$('pk').hidden=true};p.appendChild(b)}
  $('pk').hidden=false}
 $('pk').onclick=()=>$('pk').hidden=true;
 function chk(){const c=Array(6).fill(0);S.forEach(v=>c[v]++);const bad=c.some(v=>v!=9);$('bMain').disabled=bad;msg(bad?'Tiap warna harus 9 kotak ('+c.join('/')+'). Ketuk kotak yang salah.':'')}
