@@ -1,5 +1,6 @@
 <!doctype html><!--
  Rubik Solver v1.8 (2026-12-17)
+ - Animasi panduan scan: 1x di tengah, lalu mini berulang di pojok kanan atas.
  - Kecepatan animasi: 1× diperlambat (x0.6), default ½× dari 1× baru.
  - Deteksi warna adaptif: sampling median, Lab berbobot, koreksi cahaya per sisi,
    assignment optimal 9/warna (Hungarian), palet refine iteratif, penanda kotak ragu.
@@ -74,9 +75,14 @@ button{font:inherit;border:0;cursor:pointer}
 #x2{position:absolute;left:0;right:0;margin:auto;width:max-content;top:64px;font-size:15px;font-weight:700;color:var(--ac);background:#fff;border-radius:12px;padding:3px 12px;box-shadow:0 2px 8px #0002;pointer-events:none;z-index:1}
 #gd{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;container-type:size;perspective:200cqmin}
 #gd.mir{transform:scaleX(-1)}
-.cam:has(#gd:not([hidden])) .g{visibility:hidden}
-#gc{position:absolute;left:20cqmin;top:20cqmin;margin:calc(50cqh - 50cqmin) 0 0 calc(50cqw - 50cqmin);width:60cqmin;height:60cqmin;transform-style:preserve-3d;transform-origin:50% 50% -30cqmin}
-#gc u{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:3px;padding:3px;border-radius:12px;background:#0005;backface-visibility:hidden;transform-origin:50% 50% -30cqmin;text-decoration:none}
+.cam:has(#gd:not([hidden]):not(.mini)) .g{visibility:hidden}
+#gc{--s:60cqmin;position:absolute;left:20cqmin;top:20cqmin;margin:calc(50cqh - 50cqmin) 0 0 calc(50cqw - 50cqmin);width:var(--s);height:var(--s);transform-style:preserve-3d;transform-origin:50% 50% calc(var(--s)/-2)}
+#gd.mini{perspective:60cqmin;perspective-origin:88% 12%}
+#gd.mini.mir{perspective-origin:12% 12%}
+#gd.mini #gc{--s:18cqmin;margin:0;left:calc(100cqw - 21cqmin);top:3cqmin}
+#gd.mini.mir #gc{left:3cqmin}
+#gd.mini #gt{display:none}
+#gc u{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:3px;padding:3px;border-radius:12px;background:#0005;backface-visibility:hidden;transform-origin:50% 50% calc(var(--s)/-2);text-decoration:none}
 #gc u s{border-radius:7px;background:var(--c);opacity:.82}
 #gc u svg{position:absolute;inset:12%;width:76%;height:76%;fill:#111;opacity:.88}
 #gt{position:absolute;left:0;right:0;bottom:12px;margin:auto;width:max-content;max-width:92%;text-align:center;background:var(--ac);color:#fff;font-weight:700;font-size:16px;border-radius:14px;padding:9px 18px}
@@ -2267,7 +2273,7 @@ function guide(){hideGuide();if(step<1||step>5||!$('edit').hidden)return;
  let n=0,loop=0;
  const part=()=>{const[d,a,b,t]=A[n],[rot,pos,turnTo]=DIR[d];gt.textContent=t;gc.innerHTML=face(a,'none',String(rot))+face(b,pos);
   const an=gc.animate([{transform:'none'},{transform:'none',offset:.3,easing:'cubic-bezier(.6,0,.3,1)'},{transform:turnTo,offset:.85},{transform:turnTo}],{duration:1900,fill:'forwards'});gdA=[an];
-  an.onfinish=()=>{if(++n==A.length){n=0;if(++loop==2)return hideGuide()}an.cancel();part()}};
+  an.onfinish=()=>{if(++n==A.length){n=0;if(++loop==1){GD.classList.add('mini');GD.animate([{opacity:0},{opacity:1}],{duration:400})}}an.cancel();part()}};
  part()}
 $('cam').onclick=()=>guide();
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').hidden=true;hideGuide();if(document.body.classList.contains('camon')){document.body.classList.remove('camon');fit()}main()}
