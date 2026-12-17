@@ -1,5 +1,6 @@
 <!doctype html><!--
  Rubik Solver v1.8 (2026-12-17)
+ - Kecepatan animasi: 1× diperlambat (x0.6), default ½× dari 1× baru.
  - Deteksi warna adaptif: sampling median, Lab berbobot, koreksi cahaya per sisi,
    assignment optimal 9/warna (Hungarian), palet refine iteratif, penanda kotak ragu.
 --><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Rubik Solver</title>
@@ -108,7 +109,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
  <div id="met"><button data-m="fast">Cepat</button><button data-m="learn">Belajar</button></div>
  <input type="range" id="barI" min="0" step="1" value="0" aria-label="Geser langkah">
  <div class="row"><b id="ph"></b><span id="cnt"></span></div>
- <div class="nav"><button class="sq" id="bPrev">‹</button><button class="big" id="bNext">Next</button><button class="sq" id="bPlay" aria-label="Autoplay"></button><button class="sq" id="bSpd" style="font-size:15px">1×</button></div>
+ <div class="nav"><button class="sq" id="bPrev">‹</button><button class="big" id="bNext">Next</button><button class="sq" id="bPlay" aria-label="Autoplay"></button><button class="sq" id="bSpd" style="font-size:15px">½×</button></div>
  <div class="mini"><button id="bAgain">Scan ulang</button></div>
 </div>
 </div>
@@ -2378,7 +2379,7 @@ function preview(){const n=MVS.length;const b=$('barI');b.max=n;b.value=ptr;b.st
    const P=d2?'<polygon points="4,22 46,50 4,78"/><polygon points="46,22 88,50 46,78"/>':'<polygon points="20,14 84,50 20,86"/>';
    e.innerHTML=`<svg viewBox="0 0 100 100"><g transform="rotate(${th} 50 50)" fill="#fff" stroke="#000" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${P}</g></svg>`;e.hidden=false})}
  $('hud').innerHTML=`<b>${m}</b>`;$('ph').textContent=PN[k];$('cnt').textContent=(ptr+1)+'/'+n;$('bNext').textContent='Next'}
-async function go(dir){if(busy)return;if(dir>0&&ptr>=MVS.length)return reset();if(dir<0&&ptr<=0)return;busy=true;clearMarks();const m=dir>0?MVS[ptr][0]:inv(MVS[ptr-1][0]);if(m[1]=='2'){await turn(m[0],380/SP);await new Promise(r=>setTimeout(r,90/SP));await turn(m[0],380/SP)}else await turn(m,380/SP);ptr+=dir;busy=false;if(want!=null)scrub();else preview()}
+async function go(dir){if(busy)return;if(dir>0&&ptr>=MVS.length)return reset();if(dir<0&&ptr<=0)return;busy=true;clearMarks();const m=dir>0?MVS[ptr][0]:inv(MVS[ptr-1][0]);if(m[1]=='2'){await turn(m[0],380/(SP*SK));await new Promise(r=>setTimeout(r,90/(SP*SK)));await turn(m[0],380/(SP*SK))}else await turn(m,380/(SP*SK));ptr+=dir;busy=false;if(want!=null)scrub();else preview()}
 let want=null;
 async function scrub(){if(busy)return;busy=true;clearMarks();
  while(want!=null&&ptr!=want){const d=want>ptr?1:-1,m=d>0?MVS[ptr][0]:inv(MVS[ptr-1][0]),ms=Math.max(30,Math.min(150,900/Math.abs(want-ptr)));
@@ -2387,11 +2388,11 @@ async function scrub(){if(busy)return;busy=true;clearMarks();
   if(want==null)break;ptr+=d;$('cnt').textContent=Math.min(ptr+1,MVS.length)+'/'+MVS.length;$('ph').textContent=PN[MVS[Math.min(ptr,MVS.length-1)][1]]}
  busy=false;if(want!=null){want=null;preview()}}
 $('barI').oninput=e=>{setPlay(false);want=+e.target.value;e.target.style.setProperty('--p',want/MVS.length*100+'%');scrub()};
-let SP=1,playing=false;const SPS=[1,2,3,.5],IC={p:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',s:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.5" height="15" rx="1"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1"/></svg>'};
+const SK=.6;let SP=.5,playing=false;const SPS=[1,2,3,.5],IC={p:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',s:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.5" height="15" rx="1"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1"/></svg>'};
 function setPlay(v){playing=v;$('bPlay').innerHTML=v?IC.s:IC.p;$('bPlay').style.background=v?'var(--ac)':'';$('bPlay').style.color=v?'#fff':''}
 setPlay(false);
 $('bSpd').onclick=()=>{SP=SPS[(SPS.indexOf(SP)+1)%4];$('bSpd').textContent=SP==.5?'½×':SP+'×';cube.style.setProperty('--vd',Math.max(.25,.8/SP)+'s')};
-$('bPlay').onclick=async()=>{if(playing){setPlay(false);return}if(ptr>=MVS.length)return;setPlay(true);while(playing&&ptr<MVS.length){await go(1);if(!playing)break;await new Promise(r=>setTimeout(r,600/SP))}setPlay(false)};
+$('bPlay').onclick=async()=>{if(playing){setPlay(false);return}if(ptr>=MVS.length)return;setPlay(true);while(playing&&ptr<MVS.length){await go(1);if(!playing)break;await new Promise(r=>setTimeout(r,600/(SP*SK)))}setPlay(false)};
 $('bNext').onclick=()=>{setPlay(false);go(1)};$('bPrev').onclick=()=>{setPlay(false);go(-1)};
 drawSteps();
 </script></body></html>
