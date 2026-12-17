@@ -86,10 +86,9 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.2</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.6</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc"><i></i>Kunci</label></div>
 <div id="sheet">
-<div id="met"><button data-m="fast">Cepat</button><button data-m="learn">Belajar</button></div>
 <div class="msg" id="msg"></div>
 <div id="scanP" style="display:flex;flex-direction:column;gap:12px">
  <div class="steps" id="steps"></div>
@@ -102,6 +101,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
  <input type="file" id="file" accept="image/*" capture="environment" hidden>
 </div>
 <div id="solveP" hidden style="display:flex;flex-direction:column;gap:12px">
+ <div id="met"><button data-m="fast">Cepat</button><button data-m="learn">Belajar</button></div>
  <input type="range" id="barI" min="0" step="1" value="0" aria-label="Geser langkah">
  <div class="row"><b id="ph"></b><span id="cnt"></span></div>
  <div class="nav"><button class="sq" id="bPrev">‹</button><button class="big" id="bNext">Next</button><button class="sq" id="bPlay" aria-label="Autoplay"></button><button class="sq" id="bSpd" style="font-size:15px">1×</button></div>
@@ -2229,19 +2229,22 @@ function turn(m,ms,fast){return new Promise(res=>{const[a,l,k0]=MD[m[0]],q=m[1]=
   if(u<1)requestAnimationFrame(f);else{ly.forEach(i=>{EL[i].style.transform=BASE[i];EL[i].classList.remove('mv')});S=ap(S,m);paint();res()}};
  requestAnimationFrame(f)})}
 // ===== scan =====
-const FNAME=['ATAS','KANAN','DEPAN','BAWAH','KIRI','BELAKANG'],ORDER=[2,1,5,4,0,3];
-const INST=['Jaga sisi atas tetap di atas','Putar kubus ke kiri','Putar ke kiri lagi','Putar ke kiri lagi','Kembali ke depan awal, miringkan atas ke kamera','Kembali ke depan awal, miringkan bawah ke kamera'];
+// urutan scan: depan, lalu bergantian miring ke belakang (↑) dan putar ke kiri (←)
+const ORDER=[2,3,1,5,0,4];
+// posisi kotak di foto -> posisi kotak baku (sebagian sisi terfoto dalam keadaan miring)
+const cell=(f,i)=>{const r=i/3|0,c=i%3;return f==1||f==5?(2-c)*3+r:f==0?c*3+2-r:i};
+const INST=['Jaga sisi atas tetap di atas','Miringkan ke belakang ↑','Putar ke kiri ←','Miringkan ke belakang ↑','Putar ke kiri ←','Miringkan ke belakang ↑'];
 let step=0,stream=null;const got=Array(6).fill(false);
 const msg=(t,ok)=>{$('msg').textContent=t;$('msg').className='msg'+(ok?' ok':'')};
 function main(){const b=$('bMain');b.textContent=step>=6?'Selesaikan':stream?'Ambil':'Buka kamera'}
 function drawSteps(){$('steps').innerHTML=ORDER.map((f,i)=>`<s class="${got[f]?'ok':i==step?'cur':''}"></s>`).join('');
- if(step<6){const f=ORDER[step];$('sT').textContent=`${FNAME[f]}  ${step+1}/6`;$('sD').textContent=mir?INST[step].replace('kiri','kanan'):INST[step];view(...FV[f]);guide()}
- else{$('sT').textContent='Cek warna';$('sD').textContent='';view(-28,-38);hideGuide()}main()}
+ if(step<6){const f=ORDER[step];$('sT').textContent=`Sisi ${step+1}/6`;$('sD').textContent=INST[step];view(...FV[f]);guide()}
+ else{$('sT').textContent='Cek warna';$('sD').textContent='Putar sekali lagi ← ke posisi awal';view(-28,-38);hideGuide()}main()}
 async function openCam(){try{
  if(!navigator.mediaDevices)throw{name:'Insecure'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
  catch(e){if(e.name!='OverconstrainedError'&&e.name!='NotReadableError')throw e;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
- $('vid').srcObject=stream;await $('vid').play();mir=stream.getVideoTracks()[0].getSettings().facingMode!='environment';document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps()
+ $('vid').srcObject=stream;await $('vid').play();mir=false;document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps()
 }catch(e){stopCam();msg(({Insecure:'Browser memblokir kamera di alamat ini. Buka lewat http://localhost atau https.',NotAllowedError:'Izin kamera ditolak. Izinkan kamera di pengaturan situs, atau buka lewat http://localhost.',NotFoundError:'Kamera tidak ditemukan.',NotReadableError:'Kamera sedang dipakai aplikasi lain.'}[e.name]||'Kamera tidak bisa dibuka ('+e.name+').')+' Atau pakai tombol Foto.')}}
 let mir=false,gdT=0,gdA=[];
 const GD=document.createElement('div');GD.id='gd';GD.hidden=true;GD.innerHTML='<div id="gc"></div><div id="gt"></div>';
@@ -2250,12 +2253,12 @@ function guide(){hideGuide();if(step<1||step>5||!$('edit').hidden)return;
  (stream?$('cam'):$('stage')).appendChild(GD);GD.className=mir?'mir':'';GD.hidden=false;
  const gc=GD.querySelector('#gc'),gt=GD.querySelector('#gt');
  // warna sisi persis seperti di foto (baris demi baris)
- const face=(f,tr,arrow)=>`<u style="transform:${tr}">${[...Array(9).keys()].map(i=>`<s style="--c:${f!=null&&RAW[f*9+i]?'rgb('+RAW[f*9+i].map(Math.round)+')':'#fff'}"></s>`).join('')}${arrow?`<svg viewBox="0 0 100 100"><path d="M50 4 96 50H68V96H32V50H4Z" transform="rotate(${arrow} 50 50)"/></svg>`:''}</u>`;
+ const face=(f,tr,arrow)=>`<u style="transform:${tr}">${[...Array(9).keys()].map(i=>`<s style="--c:${f!=null&&RAW[f*9+cell(f,i)]?'rgb('+RAW[f*9+cell(f,i)].map(Math.round)+')':'#fff'}"></s>`).join('')}${arrow?`<svg viewBox="0 0 100 100"><path d="M50 4 96 50H68V96H32V50H4Z" transform="rotate(${arrow} 50 50)"/></svg>`:''}</u>`;
  // tiap arah: [putaran panah, posisi sisi yang akan datang, putaran kubus]
  const DIR={L:[-90,'rotateY(90deg)','rotateY(-90deg)'],D:[180,'rotateX(90deg)','rotateX(-90deg)'],U:[0,'rotateX(-90deg)','rotateX(90deg)']};
- const kiri=mir?'Putar ke kanan':'Putar ke kiri',F=ORDER[0],prev=ORDER[step-1];
+ const prev=ORDER[step-1];
  // tiap bagian: [arah, sisi di depan, sisi yang datang, teks]
- const A=step<4?[['L',prev,null,kiri]]:step==4?[['L',prev,F,kiri],['D',F,null,'Miringkan atas ke kamera']]:[['U',prev,F,'Kembali ke depan'],['U',F,null,'Miringkan bawah ke kamera']];
+ const A=[step%2?['U',prev,null,'Miringkan ke belakang ↑']:['L',prev,null,'Putar ke kiri ←']];
  let n=0,loop=0;
  const part=()=>{const[d,a,b,t]=A[n],[rot,pos,turnTo]=DIR[d];gt.textContent=t;gc.innerHTML=face(a,'none',String(rot))+face(b,pos);
   const an=gc.animate([{transform:'none'},{transform:'none',offset:.3,easing:'cubic-bezier(.6,0,.3,1)'},{transform:turnTo,offset:.85},{transform:turnTo}],{duration:1900,fill:'forwards'});gdA=[an];
@@ -2269,7 +2272,7 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image
 function sample(src,w,h){if(step>5||!w)return;const c=document.createElement('canvas'),m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;c.width=c.height=400;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,sx,sy,m,m,0,0,400,400);
  const f=ORDER[step],o=80,cs=80,q=cs*.2;$('cam').classList.remove('sc');void $('cam').offsetWidth;$('cam').classList.add('sc');
  for(let i=0;i<9;i++){const cx=o+(i%3+.5)*cs,cy=o+((i/3|0)+.5)*cs,d=x.getImageData(cx-q,cy-q,2*q,2*q).data;let r=0,g=0,b=0,n=d.length/4;for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2]}
-  const id=f*9+i;RAW[id]=[r/n,g/n,b/n];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
+  const id=f*9+cell(f,i);RAW[id]=[r/n,g/n,b/n];const e=EL[id].firstChild;e.style.setProperty('--c',`rgb(${RAW[id].map(Math.round)})`);e.style.animation='none';void e.offsetWidth;e.style.animation=`pop .5s ${i*70+300}ms both`}
  got[f]=true;step++;msg('');setTimeout(()=>{drawSteps();if(step==6)finish()},900)}
 $('bBack').onclick=()=>{if(step>0&&step<=6){step--;const f=ORDER[step];got[f]=false;for(let i=0;i<9;i++)RAW[f*9+i]=null;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;paint();drawSteps();msg('')}};
 const lab=(r,g,b)=>{[r,g,b]=[r,g,b].map(v=>{v/=255;return v>.04045?Math.pow((v+.055)/1.055,2.4):v/12.92});const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,x=(r*.4124+g*.3576+b*.1805)/.95047,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.08883;return[116*f(y)-16,500*(f(x)-f(y)),200*(f(y)-f(z))]};
@@ -2307,22 +2310,26 @@ const TR=[0,1,2,3].map(()=>{const e=document.createElement('div');e.className='a
 const FV2={F:[-28,-25],R:[-28,-65],B:[-28,-155],L:[-28,65],U:[-62,-30],D:[62,-30]},FI={U:0,R:1,F:2,D:3,L:4,B:5};
 function clearMarks(){EL.forEach(e=>e.classList.remove('dm'));AR.hidden=true;TR.forEach(e=>e.hidden=true);$('x2').hidden=true}
 let MET='fast',KW=null,solving=false;
-try{MET=localStorage.getItem('rbk-met')||'fast'}catch(e){}
-const metUI=()=>document.querySelectorAll('#met button').forEach(b=>b.classList.toggle('on',b.dataset.m==MET));
 // Kociemba (cubejs, lisensi MIT) dijalankan di worker agar layar tidak macet
 function kw(){if(KW)return KW;const src=$('kc').textContent+';self.Cube.initSolver();onmessage=e=>postMessage(self.Cube.fromString(e.data).solve())';
  return KW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}
-const fastSolve=st=>new Promise((res,rej)=>{const w=kw(),t=setTimeout(()=>{w.terminate();KW=null;rej(Error('Hitungan terlalu lama. Coba metode Belajar.'))},30000);
- w.onmessage=e=>{clearTimeout(t);res(e.data.trim().split(/\s+/))};w.onerror=()=>{clearTimeout(t);KW=null;rej(Error('Metode Cepat gagal. Coba metode Belajar.'))};
- w.postMessage(st.map(i=>FN[i]).join(''))});
+// cadangan bila browser menolak worker (mis. di preview): hitung langsung di halaman
+function mainSolve(str){if(!window.Cube){const e=document.createElement('script');e.textContent=$('kc').textContent;document.head.appendChild(e);window.Cube.initSolver()}return window.Cube.fromString(str).solve().trim().split(/\s+/)}
+const fastSolve=st=>new Promise((res,rej)=>{const str=st.map(i=>FN[i]).join(''),local=()=>setTimeout(()=>{try{res(mainSolve(str))}catch(e){rej(Error('Metode Cepat gagal. Coba metode Belajar.'))}},30);
+ let w;try{w=kw()}catch(e){return local()}
+ const t=setTimeout(()=>{w.terminate();KW=null;rej(Error('Hitungan terlalu lama. Coba metode Belajar.'))},30000);
+ w.onmessage=e=>{clearTimeout(t);res(e.data.trim().split(/\s+/))};w.onerror=e=>{e.preventDefault();clearTimeout(t);w.terminate();KW=null;local()};
+ w.postMessage(str)});
 function solve(){if(solving)return;solving=busy=true;want=null;setPlay(false);const st=S.slice();msg('Menghitung...',1);setTimeout(async()=>{try{
  const PH=solveCube(st); // sekaligus memastikan susunan warnanya sah
  let list=PH.flatMap((p,k)=>p.moves.map(m=>[m,k]));
  if(MET=='fast'&&list.length)list=(await fastSolve(st)).map(m=>[m,PN.length-1]);
  start=st;MVS=list;ptr=0;msg('');$('scanP').hidden=true;$('solveP').hidden=false;stopCam();$('lk').hidden=false;busy=false;preview()
 }catch(e){busy=false;msg(e.message)}solving=false},40)}
-document.querySelectorAll('#met button').forEach(b=>b.onclick=()=>{if(busy||solving||MET==b.dataset.m)return;MET=b.dataset.m;try{localStorage.setItem('rbk-met',MET)}catch(e){}metUI();if(!$('solveP').hidden){clearMarks();solve()}});
-metUI();try{kw()}catch(e){}
+const metUI=()=>document.querySelectorAll('#met button').forEach(b=>b.classList.toggle('on',b.dataset.m==MET));
+document.querySelectorAll('#met button').forEach(b=>b.onclick=()=>{if(busy||solving||MET==b.dataset.m)return;MET=b.dataset.m;metUI();setPlay(false);clearMarks();solve()});
+metUI();
+try{kw()}catch(e){}
 function preview(){const n=MVS.length;const b=$('barI');b.max=n;b.value=ptr;b.style.setProperty('--p',(n?ptr/n*100:0)+'%');$('bPrev').disabled=ptr==0;
  if(ptr>=n){clearMarks();$('hud').innerHTML='<b>Selesai</b>';$('ph').textContent='';$('cnt').textContent=n+'/'+n;$('bNext').textContent='Scan ulang';if(!LK())view(-28,-38);return}
  const[m,k]=MVS[ptr],f=m[0],[a,l]=MD[f],ly=new Set(ST.map((s,i)=>s.p[a]===l?i:-1).filter(i=>i>=0));
