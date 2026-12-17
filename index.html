@@ -2340,13 +2340,23 @@ const DW=360;
 function frame(src,w,h){const c=document.createElement('canvas'),m=Math.min(w,h);c.width=c.height=DW;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,(w-m)/2,(h-m)/2,m,m,0,0,DW,DW);return x.getImageData(0,0,DW,DW).data}
 let atT=0,hits=0,lastC=null,coolT=0;
 const near=(a,b)=>{const p=lab(...a),q=lab(...b);return Math.hypot(.6*(p[0]-q[0]),p[1]-q[1],p[2]-q[2])};
+// grid mengikuti kubus dengan gerak halus
+let TG=null,CUR=null;
+(function anim(){requestAnimationFrame(anim);const o=$('ov').getContext('2d');o.clearRect(0,0,360,360);
+ const on=stream&&step<6&&TG&&Date.now()-TG.t<700;$('cam').querySelector('.g').style.visibility=on?'hidden':'';
+ if(!on){CUR=null;return}
+ CUR=CUR?CUR.map((v,i)=>v+(TG.p[i]-v)*.25):TG.p.slice();
+ const[x,y,a,b,c,d]=CUR,P=(i,j)=>[x+i*a+j*c,y+i*b+j*d];
+ o.lineWidth=4;o.lineJoin='round';o.strokeStyle=hits>1?'#3f6':'#fff';o.beginPath();
+ for(const k of[-1.5,-.5,.5,1.5]){o.moveTo(...P(k,-1.5));o.lineTo(...P(k,1.5));o.moveTo(...P(-1.5,k));o.lineTo(...P(1.5,k))}
+ o.stroke()})();
 function autoScan(){clearTimeout(atT);if(!stream)return;atT=setTimeout(autoScan,160);
- const v=$('vid'),o=$('ov').getContext('2d');o.clearRect(0,0,DW,DW);
+ const v=$('vid');
  if(step>5||!v.videoWidth)return;
  const r=detect(frame(v,v.videoWidth,v.videoHeight),DW);
  if(!r){hits=0;lastC=null;return}
- const{u,v:w}=r;o.lineWidth=4;o.strokeStyle=hits>1?'#3f6':'#fff';
- for(const[x,y]of r.pts){o.beginPath();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]])o.lineTo(x+(a*u.x+b*w.x)*.36,y+(a*u.y+b*w.y)*.36);o.closePath();o.stroke()}
+ const P=r.pts,m=[0,1].map(k=>P.reduce((t,p)=>t+p[k],0)/9);
+ TG={p:[...m,(P[5][0]-P[3][0])/2,(P[5][1]-P[3][1])/2,(P[7][0]-P[1][0])/2,(P[7][1]-P[1][1])/2],t:Date.now()};
  // tolak sisi yang sudah pernah diambil (cek warna tengah)
  if(Date.now()<coolT||ORDER.slice(0,step).some(f=>near(RAW[f*9+4],r.cols[4])<16)){hits=0;return}
  hits=lastC&&r.cols.every((c,i)=>near(c,lastC[i])<14)?hits+1:0;lastC=r.cols;
