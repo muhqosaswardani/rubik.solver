@@ -2266,12 +2266,13 @@ function main(){const b=$('bMain');b.textContent=step>=6?'Selesaikan':stream?'Am
 function drawSteps(){$('steps').innerHTML=ORDER.map((f,i)=>`<s class="${got[f]?'ok':i==step?'cur':''}"></s>`).join('');
  if(step<6){const f=ORDER[step];$('sT').textContent=`Sisi ${step+1}/6`;$('sD').textContent=INST[step];view(...FV[f]);guide()}
  else{$('sT').textContent='Cek warna';$('sD').textContent='Putar sekali lagi ← ke posisi awal';view(-28,-38);hideGuide()}main()}
-async function openCam(){try{
+let camBusy=false;
+async function openCam(){if(camBusy||stream)return;camBusy=true;try{
  if(!navigator.mediaDevices)throw{name:'Insecure'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})}
  catch(e){if(e.name!='OverconstrainedError'&&e.name!='NotReadableError')throw e;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
- $('vid').srcObject=stream;await $('vid').play();mir=false;document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps();autoScan()
-}catch(e){stopCam();msg(({Insecure:'Browser memblokir kamera di alamat ini. Buka lewat http://localhost atau https.',NotAllowedError:'Izin kamera ditolak. Izinkan kamera di pengaturan situs, atau buka lewat http://localhost.',NotFoundError:'Kamera tidak ditemukan.',NotReadableError:'Kamera sedang dipakai aplikasi lain.'}[e.name]||'Kamera tidak bisa dibuka ('+e.name+').')+' Atau pakai tombol Foto.')}}
+ $('vid').srcObject=stream;try{await Promise.race([$('vid').play(),new Promise(r=>setTimeout(r,2500))])}catch(_){}mir=false;document.body.classList.add('camon');$('cam').classList.toggle('mir',mir);$('cam').hidden=false;msg('');main();drawSteps();autoScan()
+}catch(e){stopCam();msg(({Insecure:'Browser memblokir kamera di alamat ini. Buka lewat http://localhost atau https.',NotAllowedError:'Izin kamera ditolak. Izinkan kamera di pengaturan situs, atau buka lewat http://localhost.',NotFoundError:'Kamera tidak ditemukan.',NotReadableError:'Kamera sedang dipakai aplikasi lain.'}[e.name]||'Kamera tidak bisa dibuka ('+e.name+').')+' Atau pakai tombol Foto.')}finally{camBusy=false}}
 let mir=false,gdT=0,gdA=[];
 const GD=document.createElement('div');GD.id='gd';GD.hidden=true;GD.innerHTML='<div id="gc"></div><div id="gt"></div><div id="gh"></div>';
 function hideGuide(){clearTimeout(gdT);gdA.forEach(a=>a.cancel());gdA=[];GD.hidden=true}
@@ -2552,7 +2553,5 @@ function assemble(){
  ask={list,S:faces};nextAsk()}
 function nextAsk(){const f=[0,1,2,3,4,5].find(f=>new Set(ask.list.map(s=>s.faces[f].join())).size>1);ask.f=f;liveText(`Sekali lagi: hadapkan sisi ${NM[f]} tegak, dengan sisi ${NM[TOP[f]]} di atas`)}
 function done(s){LF.forEach((x,f)=>rq(x,s.k[f]).forEach((c,i)=>RAW[f*9+i]=c));ask=null;got.fill(true);step=6;drawSteps();finish()}
-const bm=$('bMain').onclick;$('bMain').onclick=()=>live?startLive():bm();
-const bv=document.createElement('button');bv.textContent='Scan video';bv.className='big';bv.onclick=startLive;$('bMain').parentNode.before(bv);
-const bb=$('bBack').onclick;$('bBack').onclick=()=>live?startLive():bb();
+// Scan video disembunyikan (kode dibiarkan, tombol tidak ditampilkan)
 </script></body></html>
