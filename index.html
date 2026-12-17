@@ -86,7 +86,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.6</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v1.7</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc"><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
@@ -2230,7 +2230,7 @@ function turn(m,ms,fast){return new Promise(res=>{const[a,l,k0]=MD[m[0]],q=m[1]=
  requestAnimationFrame(f)})}
 // ===== scan =====
 // urutan scan: depan, lalu bergantian miring ke belakang (↑) dan putar ke kiri (←)
-const ORDER=[2,3,1,5,0,4];
+const ORDER=[2,3,1,5,0,4],FNAME=['ATAS','KANAN','DEPAN','BAWAH','KIRI','BELAKANG'];
 // posisi kotak di foto -> posisi kotak baku (sebagian sisi terfoto dalam keadaan miring)
 const cell=(f,i)=>{const r=i/3|0,c=i%3;return f==1||f==5?(2-c)*3+r:f==0?c*3+2-r:i};
 const INST=['Jaga sisi atas tetap di atas','Miringkan ke belakang ↑','Putar ke kiri ←','Miringkan ke belakang ↑','Putar ke kiri ←','Miringkan ke belakang ↑'];
