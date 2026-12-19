@@ -1,5 +1,7 @@
 <!doctype html><!--
- Rubik Solver v2.2 (2026-12-17)
+ Rubik Solver v2.3 (2026-12-19)
+ - Diagnosa kubus tidak valid: sudut terpelintir / sisi terbalik / dua bidak tertukar.
+   Kotak bermasalah berkedip merah di lembar warna & model 3D, ada saran putar + tombol Terapkan.
  - Animasi panduan scan: 1x di tengah, lalu mini berulang di pojok kanan atas.
  - Tap animasi mini -> popup preview 3D hasil scan (tombol silang), sisi berikutnya berkedip.
  - Kecepatan animasi: 1× diperlambat (x0.6), default ½× dari 1× baru.
@@ -69,6 +71,23 @@ button{font:inherit;border:0;cursor:pointer}
 @keyframes bk3{50%{filter:brightness(1.7) saturate(.6);transform:translateZ(5px)}}
 @keyframes bk4{50%{filter:brightness(2) saturate(.4);transform:translateZ(14px) scale(1.12)}}
 .t.bl i{animation:bk3 .5s 4}.t.bl2 i{animation:bk4 .4s 6}
+@keyframes bw{50%{box-shadow:0 0 0 3px #ff2d55,0 0 14px 4px #ff2d55;transform:scale(1.22)}}
+.net div.bw{animation:bw .6s infinite!important;outline:2px solid #ff2d55;position:relative;z-index:2}
+@keyframes bw3{50%{filter:brightness(2.2) saturate(.2);box-shadow:0 0 0 4px #ff2d55,0 0 18px 6px #ff2d55;transform:translateZ(14px) scale(1.15)}}
+.t.bw i{animation:bw3 .6s infinite!important;outline:3px solid #ff2d55}
+#dg{margin-top:12px;background:#fff1f3;border:1.5px solid #ff2d55;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.45}
+#dg .dgh{font-weight:800;color:#c4102f;font-size:14.5px}
+#dg .dgm{font-size:12px;color:var(--mut)}
+#dg .dgr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#dg .dgr b{font-size:12.5px;margin-right:4px}
+#dg .dgr i{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px #0003;display:inline-block}
+#dg .dgr span{color:var(--mut);font-weight:700;margin:0 2px}
+#dg .dgn{display:flex;align-items:center;gap:8px}
+#dg .dgn button{height:38px;min-width:38px;border-radius:12px;background:#fff;color:var(--ink);font-weight:800;font-size:18px;box-shadow:0 0 0 1px #0002;padding:0 10px}
+#dg .dgn button:disabled{opacity:.35}
+#dg .dgn button#dgA{flex:1;background:var(--ac);color:#fff;font-size:14px;box-shadow:none}
+#dg .dgn span{font-weight:700;min-width:44px;text-align:center}
+@media(prefers-reduced-motion:reduce){.net div.bw,.t.bw i{animation-duration:1.4s!important}}
 #lk{position:absolute;right:12px;top:8px;display:flex;align-items:center;gap:7px;background:#fff;border-radius:20px;padding:6px 12px 6px 8px;font-size:13px;font-weight:600;color:var(--mut);box-shadow:0 2px 8px #0002;cursor:pointer;z-index:2;user-select:none}
 #lk input{position:absolute;opacity:0;pointer-events:none}
 #lk i{width:20px;height:20px;border-radius:6px;border:2px solid #b9bfd0;display:grid;place-items:center;transition:.15s}
@@ -112,7 +131,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#cube{transition:none}}
 </style></head><body>
-<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.2</small></h1></header>
+<header><h1>Rubik <span>Solver</span> <small style="font-size:11px;font-weight:600;color:var(--mut)">v2.3</small></h1></header>
 <div id="stage"><div id="scene"><div id="cube"></div></div><div id="hud"></div><div id="x2" hidden>2×</div><label id="lk" hidden><input type="checkbox" id="lkc" checked><i></i>Kunci</label></div>
 <div id="sheet">
 <div class="msg" id="msg"></div>
@@ -120,7 +139,7 @@ body.camon .cam{height:auto;width:min(100%,calc(100dvh - 320px));max-height:none
  <div class="steps" id="steps"></div>
  <div class="row"><b id="sT"></b><span id="sD"></span></div>
  <div class="cam" id="cam" hidden><video id="vid" playsinline muted></video><canvas id="ov" width="360" height="360"></canvas><div class="g"><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u><u></u></div><div class="sw"></div></div>
- <div id="edit" hidden><div class="net" id="net"></div></div>
+ <div id="edit" hidden><div class="net" id="net"></div><div id="dg" hidden></div></div>
  
  <div class="nav"><button class="big" id="bMain">Buka kamera</button></div>
  <div class="mini"><button id="bFile">Foto</button><button id="bBack">Ulang sisi</button><button id="bDemo">Acak</button></div>
@@ -2410,9 +2429,9 @@ function classifyColors(raw){
   cl=L0.map((v,i)=>v.map((x,k)=>x-off[i/9|0][k]));
  }
  // tandai kotak ragu: bukan warna terdekat, atau selisih ke warna kedua terlalu tipis
- const amb=[];for(let i=0;i<54;i++)if(i%9!=4){const d=cen.map(c=>dist(cl[i],c)),o=d.map((x,c)=>c).sort((x,y)=>d[x]-d[y]);if(o[0]!=S[i]||d[o[1]]-d[o[0]]<7)amb.push(i)}
- return{S,amb}}
-function finish(){const R=classifyColors(RAW);S=R.S;
+ const amb=[],mg=Array(54).fill(99);for(let i=0;i<54;i++)if(i%9!=4){const d=cen.map(c=>dist(cl[i],c)),o=d.map((x,c)=>c).sort((x,y)=>d[x]-d[y]);mg[i]=Math.min(...d.filter((x,c)=>c!=S[i]))-d[S[i]];if(o[0]!=S[i]||d[o[1]]-d[o[0]]<7)amb.push(i)}
+ return{S,amb,mg}}
+function finish(){const R=classifyColors(RAW);S=R.S;MARG=R.mg;
  PAL=[0,1,2,3,4,5].map(f=>`rgb(${RAW[f*9+4].map(Math.round)})`);useRaw=false;paint();EL.forEach((e,i)=>{e.firstChild.style.animation='none';void e.firstChild.offsetWidth;e.firstChild.style.animation=`pop .45s ${(i%9)*40}ms both`});showEdit();R.amb.forEach(i=>{if(NETCELL[i])NETCELL[i].style.outline='2px solid #fff'});if(R.amb.length)msg(R.amb.length+' kotak kurang yakin (diberi garis putih). Cek & ketuk jika salah.');stopCam()}
 const NETCELL=[];
 function flash(els,cls){els.forEach(e=>{e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)});setTimeout(()=>els.forEach(e=>e.classList.remove(cls)),2600)}
@@ -2424,13 +2443,13 @@ function showEdit(){$('edit').hidden=false;const n=$('net');n.innerHTML='';
  for(let i=0;i<108;i++){const d=document.createElement('div');d.style.visibility='hidden';n.appendChild(d)}
  NETPOS.forEach(([f,c0,r0])=>{for(let i=0;i<9;i++){const d=n.children[(r0+(i/3|0))*12+c0+i%3],id=f*9+i;d.style.visibility='visible';d.style.background=PAL[S[id]];NETCELL[id]=d;d.onclick=()=>{const f=id/9|0;view(...FV[f]);mark(id);if(i!=4)pick(id,d)}}});chk()}
 function pick(id,d){const c=Array(6).fill(0);S.forEach(v=>c[v]++);const p=$('pkd');p.innerHTML='';
- for(let k=0;k<6;k++){const b=document.createElement('button');b.style.background=PAL[k];if(S[id]==k)b.className='cur';b.innerHTML='<em>'+c[k]+'</em>';b.onclick=e=>{e.stopPropagation();S[id]=k;d.style.background=PAL[k];d.style.outline='';paint();chk();$('pk').hidden=true};p.appendChild(b)}
+ for(let k=0;k<6;k++){const b=document.createElement('button');b.style.background=PAL[k];if(S[id]==k)b.className='cur';b.innerHTML='<em>'+c[k]+'</em>';b.onclick=e=>{e.stopPropagation();S[id]=k;MARG[id]=99;d.style.background=PAL[k];d.style.outline='';paint();chk();$('pk').hidden=true};p.appendChild(b)}
  $('pk').hidden=false}
 $('pk').onclick=()=>$('pk').hidden=true;
 function chk(){const c=Array(6).fill(0);S.forEach(v=>c[v]++);const bad=c.some(v=>v!=9);$('bMain').disabled=bad;msg(bad?'Tiap warna harus 9 kotak ('+c.join('/')+'). Ketuk kotak yang salah.':'')}
 $('bDemo').onclick=async()=>{if(busy)return;busy=true;stopCam();S=SOLVED.slice();PAL=DEF.slice();useRaw=false;step=6;got.fill(true);paint();drawSteps();const all=Object.keys(DEST);let p='';
  for(let i=0;i<22;i++){let m;do{m=all[Math.random()*18|0]}while(m[0]==p);p=m[0];await turn(m,100)}busy=false;showEdit()};
-function reset(){want=null;try{setPlay(false)}catch(e){}stopCam();S=SOLVED.slice();PAL=DEF.slice();RAW.fill(null);got.fill(false);step=0;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;msg('');paint();$('hud').innerHTML='';clearMarks();$('scanP').hidden=false;$('solveP').hidden=true;$('lk').hidden=true;drawSteps()}
+function reset(){try{dgOff()}catch(e){}want=null;try{setPlay(false)}catch(e){}stopCam();S=SOLVED.slice();PAL=DEF.slice();RAW.fill(null);got.fill(false);step=0;useRaw=true;$('edit').hidden=true;$('bMain').disabled=false;msg('');paint();$('hud').innerHTML='';clearMarks();$('scanP').hidden=false;$('solveP').hidden=true;$('lk').hidden=true;drawSteps()}
 $('bAgain').onclick=reset;
 // ===== solve =====
 const LK=()=>$('lkc').checked;
@@ -2563,4 +2582,62 @@ function done(s){LF.forEach((x,f)=>rq(x,s.k[f]).forEach((c,i)=>RAW[f*9+i]=c));as
 const bm=$('bMain').onclick;$('bMain').onclick=()=>live?startLive():bm();
 const bv=document.createElement('button');bv.textContent='Scan video';bv.className='big';bv.onclick=startLive;
 const bb=$('bBack').onclick;$('bBack').onclick=()=>live?startLive():bb();
+
+// ===== Diagnosa kubus tidak valid (v2.3) =====
+var MARG=Array(54).fill(99),DG={r:null,i:0,had:false};
+const dgC=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]],
+ dgE=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]],
+ dgCH=[[0,1,2],[0,2,4],[0,4,5],[0,5,1],[3,2,1],[3,4,2],[3,5,4],[3,1,5]],
+ dgEH=[[0,1],[0,2],[0,4],[0,5],[3,1],[3,2],[3,4],[3,5],[2,1],[2,4],[5,4],[5,1]],
+ dgNM=['Atas','Kanan','Depan','Bawah','Kiri','Belakang'];
+const dgName=(t,p)=>(t=='c'?dgCH:dgEH)[p].map(f=>dgNM[f]).join('-');
+const dgKey=a=>a.slice().sort((x,y)=>x-y).join();
+function dgPar(a){a=a.slice();let s=0;for(let i=0;i<a.length;i++)while(a[i]!=i){const j=a[i];[a[i],a[j]]=[a[j],a[i]];s^=1}return s}
+function dgStat(S){
+ const ch=dgCH.map(dgKey),eh=dgEH.map(dgKey),cp=[],co=[],ep=[],eo=[],bad=[];
+ dgC.forEach(g=>{const c=g.map(i=>S[i]),k=ch.indexOf(dgKey(c));cp.push(k);co.push(k<0?0:c.findIndex(v=>v==0||v==3))});
+ dgE.forEach(g=>{const c=g.map(i=>S[i]),k=eh.indexOf(dgKey(c));ep.push(k);eo.push(k<0?0:([0,3,2,5].slice(k<8?0:2,k<8?2:4).includes(c[0])?0:1))});
+ cp.forEach((k,p)=>{if(k<0||cp.indexOf(k)!=cp.lastIndexOf(k))bad.push({t:'c',p})});
+ ep.forEach((k,p)=>{if(k<0||ep.indexOf(k)!=ep.lastIndexOf(k))bad.push({t:'e',p})});
+ if(bad.length)return{bad};
+ return{bad,tw:co.reduce((a,b)=>a+b,0)%3,fl:eo.reduce((a,b)=>a+b,0)%2,par:dgPar(cp)^dgPar(ep)}}
+function dgApply(S,edits){const T=S.slice();edits.forEach(e=>e.cells.forEach((id,k)=>T[id]=e.to[k]));return T}
+function dgScore(edits){const v=edits.flatMap(e=>e.cells).map(i=>Math.min(MARG[i],40));return v.reduce((x,y)=>x+y,0)/v.length}
+function dgDiag(S){
+ const a=dgStat(S);
+ if(a.bad.length){const cells=a.bad.flatMap(b=>(b.t=='c'?dgC:dgE)[b.p]),nm=a.bad.map(b=>dgName(b.t,b.p));
+  return{ok:false,title:'Ada kombinasi warna yang mustahil',list:[{cells,edits:[],text:'Bidak <b>'+nm.join(', ')+'</b> punya kombinasi warna yang tidak ada di kubus asli (mis. dua warna berlawanan di satu sudut, atau bidak kembar). Biasanya salah baca warna: ketuk kotak yang berkedip lalu pilih warna yang benar.'}]}}
+ if(!a.tw&&!a.fl&&!a.par)return{ok:true};
+ const more=[a.tw?'sudut terpelintir':'',a.fl?'sisi terbalik':'',a.par?'dua bidak tertukar':''].filter(Boolean);
+ let list=[],title,type;
+ if(a.tw){type='tw';title='Sudut terpelintir';const d=(3-a.tw)%3;
+  for(let p=0;p<8;p++){const cells=dgC[p],f=cells.map(i=>S[i]),to=d==1?[f[2],f[0],f[1]]:[f[1],f[2],f[0]],e={t:'c',p,cells,from:f,to},b=dgStat(dgApply(S,[e]));
+   if(!b.bad.length&&!b.tw&&b.fl==a.fl&&b.par==a.par)list.push({edits:[e],cells,sc:dgScore([e]),text:'Sudut <b>'+dgName('c',p)+'</b> terpelintir. Putar sudut itu 120° <b>'+(d==1?'↻ searah':'↺ berlawanan arah')+' jarum jam</b> (dilihat dari luar sudut itu) sampai warnanya jadi seperti di bawah.'})}}
+ else if(a.fl){type='fl';title='Sisi terbalik';
+  for(let p=0;p<12;p++){const cells=dgE[p],f=cells.map(i=>S[i]),e={t:'e',p,cells,from:f,to:[f[1],f[0]]},b=dgStat(dgApply(S,[e]));
+   if(!b.bad.length&&!b.fl&&b.tw==a.tw&&b.par==a.par)list.push({edits:[e],cells,sc:dgScore([e]),text:'Sisi <b>'+dgName('e',p)+'</b> terbalik. Balik sisi itu di tempatnya (kedua warnanya bertukar posisi) sampai seperti di bawah.'})}}
+ else{type='par';title='Dua bidak tertukar tempat';
+  for(const[t,G,n]of[['e',dgE,12],['c',dgC,8]])for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+   const fp=G[p].map(i=>S[i]),fq=G[q].map(i=>S[i]),e1={t,p,cells:G[p],from:fp,to:fq},e2={t,p:q,cells:G[q],from:fq,to:fp},b=dgStat(dgApply(S,[e1,e2]));
+   if(!b.bad.length&&!b.par&&b.tw==a.tw&&b.fl==a.fl)list.push({edits:[e1,e2],cells:[...G[p],...G[q]],sc:dgScore([e1,e2]),text:(t=='e'?'Sisi':'Sudut')+' <b>'+dgName(t,p)+'</b> dan <b>'+dgName(t,q)+'</b> tertukar tempat. Tukar posisinya sampai seperti di bawah.'})}}
+ list.sort((x,y)=>x.sc-y.sc);list=list.slice(0,12);
+ return{ok:false,title,type,more,list}}
+function dgClear(){EL.forEach(e=>e.classList.remove('bw'));NETCELL.forEach(e=>e&&e.classList.remove('bw'))}
+function dgOff(){dgClear();const p=$('dg');if(p)p.hidden=true}
+function dgView(c){const id=c.cells[0],p=ST[id].p;view(p[1]<0?-35:p[1]>0?35:-15,Math.round(Math.atan2(-p[0],p[2])*180/Math.PI))}
+function dgRender(){
+ const r=DG.r,c=r.list[DG.i],n=r.list.length,p=$('dg'),sw=a=>a.map(v=>`<i style="background:${PAL[v]}"></i>`).join('');
+ dgClear();c.cells.forEach(id=>{EL[id].classList.add('bw');NETCELL[id]&&NETCELL[id].classList.add('bw')});dgView(c);
+ const rows=c.edits.map(e=>`<div class="dgr"><b>${dgName(e.t,e.p)}</b>${sw(e.from)}<span>→</span>${sw(e.to)}</div>`).join('');
+ const note=c.edits.length?(n>1?`<div class="dgm">Sudut/sisi mana yang salah tidak bisa dipastikan dari warna saja, jadi ada ${n} kemungkinan, diurutkan dari yang hasil scan-nya paling meragukan. Cocokkan dengan kubus aslimu; kalau bukan yang ini, tekan ›.</div>`:'')+(r.more&&r.more.length>1?`<div class="dgm">Setelah ini masih dicek: ${r.more.filter(x=>!r.title.toLowerCase().startsWith(x)).join(', ')}.</div>`:''):'';
+ p.innerHTML=`<div class="dgh">⚠ ${r.title}</div><div>${c.text}</div>${rows}${note}`+(c.edits.length?`<div class="dgn"><button id="dgP"${n<2?' disabled':''} aria-label="Sebelumnya">‹</button><span>${DG.i+1}/${n}</span><button id="dgN"${n<2?' disabled':''} aria-label="Berikutnya">›</button><button id="dgA">Terapkan perbaikan</button></div>`:'');
+ p.hidden=false;
+ if(c.edits.length){$('dgP').onclick=()=>{DG.i=(DG.i+n-1)%n;dgRender()};$('dgN').onclick=()=>{DG.i=(DG.i+1)%n;dgRender()};
+  $('dgA').onclick=()=>{c.edits.forEach(e=>e.cells.forEach((id,k)=>{S[id]=e.to[k];MARG[id]=99;const d=NETCELL[id];if(d){d.style.background=PAL[S[id]];d.style.outline=''}}));paint();chk()}}}
+const dgChk=chk;
+chk=function(){dgChk();const c=Array(6).fill(0);S.forEach(v=>c[v]++);
+ if(c.some(v=>v!=9)){dgOff();return}
+ const r=dgDiag(S);
+ if(r.ok){dgOff();if(DG.had){msg('Kubus sudah valid, siap diselesaikan ✓',1);DG.had=false}return}
+ DG.had=true;DG.r=r;DG.i=0;$('bMain').disabled=true;msg('Kubus tidak bisa diselesaikan: '+r.title.toLowerCase()+'. Lihat petunjuk di bawah.');dgRender()}
 </script></body></html>
